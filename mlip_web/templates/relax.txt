@@ -1,0 +1,50 @@
+import csv
+from ase.filters import FrechetCellFilter
+from ase.io.trajectory import Trajectory
+from ase.optimize import BFGS, FIRE, LBFGS
+
+atoms = load()
+attach(atoms)
+selected = indices(atoms, C["track"])
+origin = atoms.positions.copy()
+target = atoms
+if C["cell"] != "fixed":
+    if atoms.cell.rank != 3 or not atoms.pbc.all():
+        raise ValueError("Cell relaxation requires a periodic 3D cell")
+    atoms.get_stress()
+    target = FrechetCellFilter(atoms, mask=C["mask"], scalar_pressure=C["pressure"] * units.GPa)
+options = {"maxstep": C["maxstep"], "logfile": str(OUT / "relax.log")}
+if C["restart"]:
+    options["restart"] = str(OUT / "optimizer.restart")
+if C["detail"] is not None:
+    options[{"BFGS": "alpha", "FIRE": "dt", "LBFGS": "memory"}[C["method"]]] = C["detail"]
+optimizer = {"BFGS": BFGS, "FIRE": FIRE, "LBFGS": LBFGS}[C["method"]](target, **options)
+last = -1
+with Trajectory(OUT / "relax.traj", "w", atoms) as trajectory:
+    def record():
+        global last
+        if optimizer.nsteps == last:
+            return
+        last = optimizer.nsteps
+        trajectory.write()
+        if selected:
+            with (OUT / "atoms.csv").open("w" if last == 0 else "a", newline="") as file:
+                writer = csv.writer(file)
+                if last == 0:
+                    writer.writerow(["step", "atom", "x_A", "y_A", "z_A", "displacement_A"])
+                for i in selected:
+                    writer.writerow([last, i + 1, *atoms.positions[i], np.linalg.norm(atoms.positions[i]-origin[i])])
+
+    optimizer.attach(record, interval=C["save_every"])
+    converged = optimizer.run(fmax=C["fmax"], steps=C["steps"])
+    record()
+print("Converged:", converged, "steps:", optimizer.nsteps)
+print("Energy (eV):", atoms.get_potential_energy())
+print("Maximum constrained force (eV/A):", np.linalg.norm(atoms.get_forces(), axis=1).max())
+if target is not atoms:
+    stress = atoms.get_stress() / units.GPa
+    stress[:3] += C["pressure"]
+    print("Stress residual (GPa, xx yy zz yz xz xy):", stress)
+save_structure(atoms, "CONTCAR" if converged else "CONTCAR.unconverged")
+if C["extxyz"]:
+    write(OUT / "relax.extxyz", atoms)

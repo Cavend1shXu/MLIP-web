@@ -1,0 +1,67 @@
+from pathlib import Path
+import json
+import numpy as np
+from ase import units
+from ase.io import read, write
+from ase.constraints import FixAtoms
+from mace.calculators import MACECalculator
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / C["output"]
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def load():
+    frame = C["frame"]
+    index = -1 if frame == "last" else 0 if frame == "first" else frame - 1
+    fmt = C["format"]
+    path = ROOT / C["structure"]
+    if fmt == "auto" and path.name.lower().startswith(("poscar", "contcar")):
+        fmt = "vasp"
+    if fmt == "vasp" or (fmt == "auto" and path.suffix.lower() == ".vasp"):
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        for j in (6, 7):
+            if j < len(lines) and lines[j].strip().lower().startswith("s"):
+                counts = lines[j-1].split("!")[0].split()
+                size = sum(map(int, counts))
+                rows = lines[j+2:j+2+size]
+                if len(rows) != size or any(len(row.split()) < 6 or
+                        not set(row.split()[3:6]) <= {"T", "F"} for row in rows):
+                    raise ValueError("Invalid Selective Dynamics flags")
+                break
+    atoms = read(path, format=None if fmt == "auto" else fmt, index=index)
+    fixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}
+    if C["fixed"] is not None and len(fixed) != C["fixed"]:
+        raise ValueError(f"Expected {C['fixed']} fixed atoms, got {len(fixed)}")
+    print(f"Atoms: {len(atoms)}, fully fixed: {len(fixed)}, PBC: {atoms.pbc}")
+    return atoms
+
+
+def attach(atoms):
+    model = ROOT / C["model"]
+    if not model.is_file():
+        raise FileNotFoundError(model)
+    calc = MACECalculator(model_paths=str(model), device=C["device"],
+                          default_dtype=C["dtype"], head=C["head"])
+    if not C["head"] and len(getattr(calc, "available_heads", [])) > 1:
+        raise ValueError("Select a model head: " + str(calc.available_heads))
+    if C["head"] and getattr(calc, "head", None) != C["head"]:
+        raise ValueError("Model head mismatch")
+    atoms.calc = calc
+
+
+def indices(atoms, selection):
+    if isinstance(selection, str):
+        selected = [i for i, a in enumerate(atoms) if a.symbol == selection]
+    else:
+        selected = [i - 1 for i in selection or []]
+    if selection and (not selected or max(selected) >= len(atoms)):
+        raise ValueError(f"Invalid atom selection: {selection}")
+    return selected
+
+
+def save_structure(atoms, name="CONTCAR"):
+    if atoms.cell.rank == 3 and atoms.pbc.all():
+        write(OUT / name, atoms, format="vasp", direct=True)
+    else:
+        write(OUT / (name + ".extxyz"), atoms, format="extxyz")

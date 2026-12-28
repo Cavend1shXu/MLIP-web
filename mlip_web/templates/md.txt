@@ -1,0 +1,172 @@
+import csv
+import hashlib
+import os
+import ase
+from importlib.metadata import version, PackageNotFoundError
+from ase import Atoms
+from ase.constraints import dict2constraint
+from ase.io.trajectory import Trajectory
+from ase.md import Langevin, VelocityVerlet
+from ase.md.nose_hoover_chain import MTKNPT
+from ase.md.velocitydistribution import thermalize_momenta
+
+REQUEST = C.copy()
+source = ROOT / C["resume"] if C["resume"] else None
+segment = OUT
+model_hash = hashlib.sha256()
+with (ROOT / C["model"]).open("rb") as file:
+    for chunk in iter(lambda: file.read(1024**2), b""):
+        model_hash.update(chunk)
+identity = {"ase": ase.__version__, "numpy": np.__version__, "sha256": model_hash.hexdigest(),
+            "head": C["head"], "dtype": C["dtype"], "device": C["device"]}
+for package in ("mace-torch", "torch"):
+    try:
+        identity[package] = version(package)
+    except PackageNotFoundError:
+        identity[package] = None
+state = None
+if source:
+    state = json.loads(source.read_text(encoding="utf-8"))
+    if state["version"] != 1 or state["identity"] != identity:
+        raise ValueError("Checkpoint version, environment or model mismatch")
+    C = state["config"]
+    C.update(output=REQUEST["output"], model=REQUEST["model"])
+    atoms = Atoms(**state["atoms"])
+    atoms.set_constraint([dict2constraint(c) for c in state["constraints"]])
+    origin = np.array(state["origin"])
+    start = state["step"]
+    if start < 0 or state["time_fs"] != start * C["dt"] or origin.shape != atoms.positions.shape:
+        raise ValueError("Invalid checkpoint coordinates or step")
+    rng = np.random.Generator(np.random.PCG64())
+    rng.bit_generator.state = state["rng"]
+else:
+    atoms = load()
+    origin = atoms.positions.copy()
+    start = 0
+    label = str(C["seed_label"])
+    C["seed"] = int(label) if label.isdecimal() else int.from_bytes(label.encode("utf-8"), "big")
+    rng = np.random.Generator(np.random.PCG64(C["seed"]))
+    if C["velocity"] == "thermal":
+        initial = C["initial"] if C["initial"] is not None else C["temperature"]
+        if initial is None or initial <= 0:
+            raise ValueError("Set a positive initial temperature for thermal NVE")
+        thermalize_momenta(atoms, temperature_K=initial, rng=rng)
+    elif not atoms.has("momenta"):
+        raise ValueError("No input velocities")
+    atoms.set_momenta(atoms.get_momenta())
+
+dt = C["dt"]
+steps = REQUEST["length"] if REQUEST["length_unit"] == "steps" else REQUEST["length"] * 1000 / dt
+if not np.isclose(steps, round(steps), rtol=0, atol=1e-8) or steps <= start:
+    raise ValueError("Target must be a whole step after the checkpoint")
+end = round(steps)
+if atoms.get_number_of_degrees_of_freedom() <= 0:
+    raise ValueError("No mobile degrees of freedom")
+attach(atoms)
+selected = indices(atoms, C["track"])
+reference = C["reference"]
+if reference and isinstance(reference[0], str):
+    candidates = indices(atoms, reference[0])
+    if reference[1] > len(candidates):
+        raise ValueError("Not enough surface atoms")
+    reference = sorted(candidates, key=lambda i: origin[i, 2])[-reference[1]:]
+else:
+    reference = indices(atoms, reference)
+
+if C["ensemble"] == "NVE":
+    dynamics = VelocityVerlet(atoms, dt * units.fs)
+elif C["ensemble"] == "NVT":
+    dynamics = Langevin(atoms, dt * units.fs, temperature_K=C["temperature"],
+                        friction=C["friction"] / units.fs, fixcm=False, rng=rng)
+else:
+    if atoms.constraints or not atoms.pbc.all() or atoms.cell.rank != 3:
+        raise ValueError("MTK requires an unconstrained 3D periodic cell")
+    atoms.get_stress()
+    dynamics = MTKNPT(atoms, dt * units.fs, temperature_K=C["temperature"],
+                      pressure_au=C["pressure"] * units.GPa,
+                      tdamp=C["tdamp"] * dt * units.fs, pdamp=C["pdamp"] * dt * units.fs)
+
+# MTK state is specific to the ASE version recorded in the checkpoint.
+variables = {}
+if C["ensemble"] == "NPT":
+    variables = {"cell": (dynamics, ["_p_g"]),
+                 "thermostat": (dynamics._thermostat, ["_eta", "_p_eta"]),
+                 "barostat": (dynamics._barostat, ["_xi", "_p_xi"])}
+if state:
+    if set(state["internal"]) != set(variables):
+        raise ValueError("Incomplete integrator state")
+    for name, (obj, fields) in variables.items():
+        for field in fields:
+            array = np.asarray(state["internal"][name][field], dtype=float)
+            if array.shape != getattr(obj, field).shape:
+                raise ValueError("Invalid MTK state")
+            setattr(obj, field, array)
+
+def checkpoint(step):
+    record = {
+        "version": 1, "identity": identity, "config": C, "step": step, "time_fs": step * dt,
+        "origin": origin.tolist(), "rng": rng.bit_generator.state,
+        "atoms": {"numbers": atoms.numbers.tolist(), "positions": atoms.positions.tolist(),
+                  "momenta": atoms.get_momenta().tolist(), "masses": atoms.get_masses().tolist(),
+                  "cell": atoms.cell.array.tolist(), "pbc": atoms.pbc.tolist()},
+        "constraints": [c.todict() for c in atoms.constraints],
+        "internal": {name: {f: getattr(obj, f).tolist() for f in fields}
+                     for name, (obj, fields) in variables.items()},
+    }
+    path = OUT / "checkpoint.json"
+    temp = OUT / "checkpoint.tmp"
+    temp.write_text(json.dumps(record, allow_nan=False), encoding="utf-8")
+    if path.exists():
+        os.replace(path, OUT / "checkpoint.previous.json")
+    os.replace(temp, path)
+
+# Each continuation has its own output segment and retains global step numbers.
+if source:
+    OUT = segment / f"resume-{start}"
+    OUT.mkdir()
+if (OUT / "checkpoint.json").exists():
+    raise FileExistsError("Choose a new output directory or resume from a checkpoint")
+if not source and C["save_init"]:
+    np.save(OUT / "initial_velocities.npy", atoms.get_velocities())
+    (OUT / "rng_after_init.json").write_text(json.dumps(rng.bit_generator.state))
+if C["summary"]:
+    (OUT / "settings.json").write_text(json.dumps(C, indent=2), encoding="utf-8")
+with (OUT / "steps.csv").open("w", newline="") as log, (OUT / "md.log").open("w") as report, \
+        Trajectory(OUT / "md.traj", "w", atoms) as trajectory:
+    writer = csv.writer(log)
+    writer.writerow(["step", "time_fs", "T_K", "Epot_eV", "Ekin_eV", "Etot_eV"])
+    if selected:
+        track = (OUT / "atoms.csv").open("w", newline="")
+        track_writer = csv.writer(track)
+        track_writer.writerow(["step", "atom", "x_A", "y_A", "z_A", "displacement_A",
+                               "Fx_eV_A", "Fy_eV_A", "Fz_eV_A", "height_A"])
+    for step in range(start if not source else start + 1, end + 1):
+        if step > start:
+            dynamics.step()
+        if step % C["log_every"] == 0 or step == end:
+            ep, ek = atoms.get_potential_energy(), atoms.get_kinetic_energy()
+            row = [step, step * dt, atoms.get_temperature(), ep, ek, ep + ek]
+            writer.writerow(row)
+            print(*row, file=report)
+        if selected and (step % C["track_every"] == 0 or step == end):
+            positions = atoms.positions
+            forces = atoms.get_forces(apply_constraint=False)
+            for i in selected:
+                height = positions[i, 2] - positions[reference, 2].mean() if reference else ""
+                track_writer.writerow([step, i + 1, *positions[i], np.linalg.norm(positions[i]-origin[i]),
+                                       *forces[i], height])
+        if step % C["save_every"] == 0 or step == end:
+            atoms.info["step"] = step
+            trajectory.write()
+        if step % C["checkpoint_every"] == 0 or step == end:
+            log.flush()
+            report.flush()
+            if selected:
+                track.flush()
+            checkpoint(step)
+    if selected:
+        track.close()
+save_structure(atoms)
+if C["summary"]:
+    (OUT / "summary.json").write_text(json.dumps({"steps": end, "time_fs": end * dt}))
+print("Completed steps:", end, "seed:", C["seed_label"])

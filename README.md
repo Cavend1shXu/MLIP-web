@@ -1,0 +1,173 @@
+# MLIP-web
+
+**English** | [简体中文](README_zh.md)
+
+[Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting)
+
+MLIP-web is a **local input generator for ASE and MACE**. Use the WebUI, ask an AI agent to follow the repository's [mlip-inputs skill](skills/mlip-inputs/SKILL.md), or generate scripts directly from the command line. All three use the same validation rules and script templates.
+
+Generate `sp.py` for single-point energy and forces, `relax.py` for structural relaxation, `md.py` for molecular dynamics, and an optional Slurm `run.sh`. The interface supports English and Chinese, light and dark themes, and help for individual fields.
+
+You can generate scripts with just the paths to your structure and model. You run the scripts in your own computing environment and submit any Slurm jobs yourself.
+
+![English dark theme with a 300 K Langevin run, trajectory settings and the md.py preview](docs/images/copper-md-en.png)
+
+## Quick start
+
+Download or clone the repository. With **Python 3.11 or later** installed, start the app from the repository root.
+
+| Platform | Launcher |
+| --- | --- |
+| Windows | Double-click [start.bat](start.bat) or run `.\start.bat` in PowerShell |
+| Linux / macOS | Run `./start.sh` or `sh start.sh` |
+
+The launcher prefers the project's `.venv` and otherwise uses an available Python installation. If it needs a compatible ASE version (≥ 3.29 and < 4), it creates a local virtual environment and installs the dependencies with pip. This first installation usually needs internet access.
+
+The browser opens automatically. If it stays closed, use the loopback address printed in the terminal. Press Ctrl+C to stop the server. Pass `--port 8765` to select a port or `--no-browser` to print the address without opening a tab.
+
+<details>
+<summary>Install as a Python package</summary>
+
+```sh
+python -m pip install .
+mlip-web
+```
+
+You can also launch an installed copy with `python -m mlip_web`.
+
+</details>
+
+## AI agent skill
+
+Clone the repository and open its root directory in your agent. Agents that read [AGENTS.md](AGENTS.md) can find the skill there. You can also point the agent directly to `skills/mlip-inputs/SKILL.md`. Generating the files requires only Python 3.11 or later.
+
+**Copy this prompt into your agent**
+
+> Read `skills/mlip-inputs/SKILL.md` and generate `md.py` and `run.sh` for `POSCAR` using the single-head model at `models/mace.model`. Use CUDA and NVT Langevin dynamics at 300 K with a 1 fs time step, a total duration of 2 ps and seed `cu-01`. For Slurm, use partition `gpu`, request one GPU, two CPU cores and 30 minutes, and activate the Conda environment `mace`. Preview both scripts, then export them to `jobs/cu-md/`. Set the calculation output directory to `md-out`. Only generate the files.
+
+The agent uses `python -m mlip_web.generate` and checks that `run.sh` calls `md.py`. Replace the example partition and environment name with those at your site. A fixed seed keeps the preview and export identical across separate commands.
+
+| Repository file | Purpose |
+| --- | --- |
+| [skills/mlip-inputs/SKILL.md](skills/mlip-inputs/SKILL.md) | Instructions for confirming parameters, previewing scripts, exporting files and handling name conflicts |
+| [skills/mlip-inputs/references/parameters.md](skills/mlip-inputs/references/parameters.md) | Parameters, defaults and JSON examples for single point, relaxation, MD, checkpoint restarts and Slurm |
+
+## Command line
+
+Run the commands from the repository root. Save this UTF-8 JSON as `jobs/request.json` or omit the filename and pass the JSON on standard input.
+
+```json
+{"task":"sp","structure":"POSCAR","model":"models/mace.model","pairs":"1-2","output":"sp-out"}
+```
+
+```sh
+python -m mlip_web.generate jobs/request.json --preview
+python -m mlip_web.generate jobs/request.json --dest jobs/cu-sp
+```
+
+The first command prints a JSON map of filenames to source. The second creates `jobs/cu-sp/sp.py`. Add `"slurm":true` to the request to include `run.sh`. For Slurm alone, use `--slurm-only` with the target task and resource settings. Existing files are protected. Relative runtime paths start at the exported script directory.
+
+## Using the interface
+
+1. Select **Single point**, **Relaxation** or **Molecular dynamics**. Use the controls in the upper right to switch language and theme. Hover over, focus or click a `?` to see units, examples and available options.
+2. Enter **Structure path** and **Model weights**. Relative paths start in the directory containing the exported Python file. Enter the exact head name for a multi-head model. Leave it blank for a single-head model.
+3. Optionally use **Inspect file** to check the elements, cell, periodic boundaries and constraints. The script keeps the path you typed. If the structure is only on a cluster, enter its runtime path directly.
+4. Set the calculation parameters and choose an output directory under **Directory and comments**. With **Detailed comments** enabled, the `C` dictionary at the top of each Python file explains how to edit the settings.
+5. Review the preview and use **Copy** or **Download** for the current script. To include Slurm, enable **Generate Slurm script** under **Slurm · run.sh**. Select each tab to export the Python file and `run.sh` separately. Check the settings for each task before exporting.
+
+**Constraints** come from the structure. POSCAR, CONTCAR and `.vasp` files can carry Selective Dynamics flags. Ordinary CIF files omit these flags. XYZ files without a cell describe a nonperiodic system. **Expected fixed atoms** checks only the number of fully fixed atoms. The interface counts partially constrained atoms separately.
+
+## Copper example
+
+Use an ideal face-centered cubic copper crystal to generate all four files. ASE is sufficient to build the structure, inspect it and export the scripts. The settings below illustrate the workflow. Choose parameters appropriate for your model and hardware before running a calculation.
+
+### 1. Build and inspect the structure
+
+Run [make_structure.py](examples/copper/make_structure.py) from the repository root using Python with ASE installed.
+
+```sh
+python examples/copper/make_structure.py
+```
+
+If the launcher created `.venv`, replace `python` with `.\.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on Linux and macOS. The generator creates `examples/copper/POSCAR` and stops if that file already exists.
+
+Choose **Inspect file** and open the new POSCAR. Check for **32 Cu atoms** with 0 fixed, 0 partially fixed and 32 free. The cube has 7.2 Å edges and periodic boundaries in all three directions. Atom IDs start at 1.
+
+[View the Chinese light theme with the inspected structure and sp.py preview](docs/images/copper-sp-zh.png).
+
+### 2. Set the common fields
+
+| Field | Example |
+| --- | --- |
+| Structure path | `POSCAR` |
+| Format and frame | Auto, Last |
+| Expected fixed atoms | `0` |
+| Model weights | `models/mace.model` |
+| Head | Blank for a single-head model, exact name for a multi-head model |
+| Device and precision | CPU for single point and relaxation, CUDA for MD. FP32 throughout |
+
+This example assumes a single-head model that supports Cu. The path is a placeholder. Supply your own weights before running the scripts. See the [MACE model catalog](https://github.com/ACEsuit/mace-foundations) for available models and their licenses.
+
+### 3. Export single-point and relaxation scripts
+
+- In **Single point**, choose **Raw + constrained** forces and enter `1` under **Atoms · IDs or element**. In **Distances and output**, enter `1-2` under **Atom pairs**, choose **Minimum image** and keep `forces.csv` enabled. Set the output directory to `sp-out` and download `sp.py`. The initial distance `distance_1_2_A` should be about **2.545584 Å**, matching the distance printed by the structure generator.
+- In **Relaxation**, choose BFGS and a fixed cell. Set the force threshold to `0.02` eV/Å, the maximum number of steps to `500` and the maximum displacement per step to `0.2` Å. Set the output directory to `relax-out` and download `relax.py`. The script writes `CONTCAR` on convergence or `CONTCAR.unconverged` if it reaches the step limit without converging.
+
+### 4. Export the molecular dynamics script
+
+Choose **Molecular dynamics**. Start from `POSCAR` or use `relax-out/CONTCAR` after a converged relaxation. Choose CPU if you have no GPU.
+
+| Field | Example |
+| --- | --- |
+| Ensemble | NVT · Langevin |
+| Temperature, time step and total time | 300 K, 1 fs, 2 ps (2,000 steps) |
+| Velocities, friction and random seed | Maxwell–Boltzmann, 0.01 fs⁻¹, `cu-01` |
+| Log, trajectory, checkpoint and tracking intervals | 1, 5, 1,000 and 1 steps respectively |
+| Track atoms | `1` |
+| Settings and summary | Enabled |
+| Output directory | `md-out` |
+
+Download `md.py`. The script records positions, displacements and raw forces for atom 1 in `atoms.csv`. With these settings a complete run should produce 401 frames in `md.traj` and 2,001 data rows in `steps.csv`, including the initial and final states. Change `seed_label` to select a different random seed. With `initial` set to `None`, the initial velocities use the target temperature.
+
+### 5. Optionally export a Slurm script
+
+On the MD page, expand **Slurm · run.sh** and enable **Generate Slurm script**. Use job name `cu-md`, partition `gpu`, 2 CPU cores, one GPU via `--gpus`, a time limit of `00:30:00` and Conda environment `mace`. Adapt the resource request and environment to your site.
+
+Select the `run.sh` tab, check that it calls `python -u md.py` and download it. [View the Slurm settings and preview](docs/images/copper-slurm-en.png).
+
+### 6. Run the scripts in your computing environment
+
+Place the exported scripts alongside the structure and put the weights at the path you entered. The example uses this directory layout.
+
+```text
+examples/copper/
+├── make_structure.py
+├── POSCAR
+├── models/
+│   └── mace.model
+├── sp.py
+├── relax.py
+├── md.py
+└── run.sh
+```
+
+The calculation environment needs ASE, PyTorch and MACE. For CUDA, use a working CUDA environment. From the example directory, run the command for the task you need.
+
+```sh
+python sp.py
+python relax.py
+python md.py
+```
+
+For Slurm, transfer the structure, weights, `md.py` and `run.sh` to the cluster working directory. Check the environment and resource request, then submit with `sbatch run.sh`. This example runs only `md.py`.
+
+## Restart and troubleshooting
+
+- **Continue an MD run.** Select **Resume checkpoint** and enter `md-out/checkpoint.json`. Keep the same model, head, precision and device. To extend a completed 2 ps run to 3 ps, set the cumulative target to `3` ps. Keep `md-out` as the output directory. The new segment goes into `md-out/resume-2000/`. For MTK restarts, keep the same ASE version and computing environment.
+- **Model loading fails.** Check the path relative to the script and verify the head name. The **Ready** status confirms form validation. The script checks file access and model compatibility at runtime.
+- **Unexpected fixed atom count.** Check Selective Dynamics flags in the actual input file and compare it with the inspected copy.
+- **Repeat a run.** Use a fresh output directory to preserve earlier results. If clipboard access fails, use **Download**.
+
+## Development and verification
+
+See the [project guidelines](AGENTS.md). Run `python -m unittest discover -s tests -v` from the repository root. The tests use synthetic structures and an ASE Lennard-Jones calculator to exercise generated scripts and checkpoint recovery. With Playwright and Chromium or Edge installed, run `python -m tests.browser_check`. Set `MLIP_BROWSER` to the browser executable path if needed.

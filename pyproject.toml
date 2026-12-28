@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlip-web"
+version = "0.1.0"
+description = "Local bilingual ASE and MACE script generator"
+requires-python = ">=3.11"
+dependencies = ["ase>=3.29,<4"]
+
+[project.scripts]
+mlip-web = "mlip_web.__main__:main"
+
+[tool.setuptools]
+packages = ["mlip_web"]
+
+[tool.setuptools.package-data]
+mlip_web = ["static/*", "templates/*"]

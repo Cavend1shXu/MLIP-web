@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MLIP-web</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/help.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>MLIP-web</div>
+  <nav id="tasks" aria-label="Tasks"></nav>
+  <div class="preferences">
+    <button id="language" type="button">EN</button>
+    <button id="theme" type="button"></button>
+  </div>
+</header>
+<main>
+  <div id="mobile"></div>
+  <section class="parameters">
+    <div class="section-title"><h1 id="title"></h1><button id="reset"></button></div>
+    <form id="form" autocomplete="off"></form>
+  </section>
+  <section class="preview">
+    <div class="toolbar">
+      <div id="tabs"></div>
+      <div class="actions"><button id="copy"></button><button id="download" class="primary"></button></div>
+    </div>
+    <div class="status"><span id="status" role="status"></span><span id="lines"></span></div>
+    <pre id="code" tabindex="0"></pre>
+  </section>
+</main>
+<aside id="field-help" role="tooltip" hidden></aside>
+</body>
+</html>

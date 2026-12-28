@@ -1,0 +1,49 @@
+import csv
+
+atoms = load()
+attach(atoms)
+energy = float(atoms.get_potential_energy())
+raw = atoms.get_forces(apply_constraint=False)
+constrained = atoms.get_forces()
+if not np.isfinite(energy) or not np.isfinite(raw).all():
+    raise ValueError("Non-finite energy or forces")
+fixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}
+mobile = [i for i in range(len(atoms)) if i not in fixed]
+result = {"energy_eV": energy}
+if C["per_atom"]:
+    result["energy_per_atom_eV"] = energy / len(atoms)
+for key, values, subset in [("mobile", constrained, mobile), ("raw", raw, range(len(atoms)))]:
+    if subset and (key == "mobile" or C["raw_max"]):
+        magnitudes = np.linalg.norm(values, axis=1)
+        i = max(subset, key=magnitudes.__getitem__)
+        result[key + "_max_eV_A"] = float(magnitudes[i])
+        result[key + "_atom"] = i + 1
+if C["stress"] != "off":
+    stress = atoms.get_stress()
+    result["stress_" + C["stress"]] = (stress / (units.GPa if C["stress"] == "GPa" else 1)).tolist()
+for pair in C["pairs"]:
+    i, j = indices(atoms, pair)
+    result[f"distance_{i+1}_{j+1}_A"] = atoms.get_distance(i, j, mic=C["minimum_image"])
+print(json.dumps(result, indent=2))
+selected = indices(atoms, C["track"])
+groups = [(name, forces) for name, forces in [("raw", raw), ("constrained", constrained)]
+          if C["forces"] in ("both", name)]
+header = ["atom", "element"] + [f"{name}_{axis}_eV_A" for name, _ in groups
+                                 for axis in ("Fx", "Fy", "Fz", "norm")]
+rows = []
+for i in selected or range(len(atoms)):
+    row = [i + 1, atoms[i].symbol]
+    for _, forces in groups:
+        row.extend([*forces[i], np.linalg.norm(forces[i])])
+    rows.append(row)
+    if selected or not C["csv"]:
+        print(*row)
+if C["csv"]:
+    with (OUT / "forces.csv").open("w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(header)
+        writer.writerows(rows)
+if C["summary"]:
+    (OUT / "summary.json").write_text(json.dumps(result, indent=2))
+if C["extxyz"]:
+    write(OUT / "sp.extxyz", atoms)
