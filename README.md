@@ -100,17 +100,74 @@ The first command prints a JSON map of filenames to source. The second creates `
 
 ## Output files
 
-The generated Python script creates subdirectories under `output` as needed. Paths below are relative to that directory. Each MD continuation uses the same layout inside `resume-<step>/`.
+Each tree shows an example `output` directory for a completed calculation with optional outputs enabled. The default `.` places the subdirectories next to the Python script. The script creates directories as needed. Use separate output directories for each task to keep files such as `atoms.csv` and `CONTCAR` from being overwritten.
 
-| Directory | Contents |
-| --- | --- |
-| `structures/` | Final structures such as `CONTCAR`, `CONTCAR.unconverged` and optional single-frame `sp.extxyz` or `relax.extxyz` |
-| `trajectories/relax/` or `trajectories/md/` | Full trajectories in ASE `.traj`, extended `.xyz` and VASP `XDATCAR` formats |
-| `tables/` | `forces.csv`, `steps.csv` and selected-atom `atoms.csv` |
-| `logs/` | `relax.log` or `md.log` |
-| `checkpoints/` | MD checkpoint and previous copy, or optional `optimizer.restart` |
-| `metadata/` | Optional `summary.json` and MD `settings.json` |
-| `initial_state/` | Optional MD initial velocities and RNG state |
+### Single point · sp.py
+
+```text
+sp-out/
+├── tables/
+│   └── forces.csv
+├── metadata/
+│   └── summary.json
+└── structures/
+    └── sp.extxyz
+```
+
+The script prints the total energy and maximum mobile force to standard output. The force table is enabled by default. Leave **Atoms** blank to include every atom, or select IDs or an element to limit the rows. Enable `summary` for the JSON report and `extxyz` for a single structure with results.
+
+### Relaxation · relax.py
+
+```text
+relax-out/
+├── logs/
+│   └── relax.log
+├── tables/
+│   └── atoms.csv
+├── checkpoints/
+│   └── optimizer.restart
+├── structures/
+│   ├── CONTCAR
+│   └── relax.extxyz
+└── trajectories/
+    └── relax/
+        ├── relax.traj
+        ├── relax.xyz
+        └── XDATCAR
+```
+
+Check `Converged: True` in standard output before using `structures/CONTCAR` as the next input. If the step limit is reached without convergence, the final geometry is `CONTCAR.unconverged`. The script writes `atoms.csv` when you select atoms to track. Enable `restart` for the optimizer state and `extxyz` for the final snapshot.
+
+### Molecular dynamics · md.py
+
+```text
+md-out/
+├── logs/
+│   └── md.log
+├── tables/
+│   ├── steps.csv
+│   └── atoms.csv
+├── checkpoints/
+│   ├── checkpoint.json
+│   └── checkpoint.previous.json
+├── initial_state/
+│   ├── initial_velocities.npy
+│   └── rng_after_init.json
+├── metadata/
+│   ├── settings.json
+│   └── summary.json
+├── structures/
+│   └── CONTCAR
+└── trajectories/
+    └── md/
+        ├── md.traj
+        ├── md.xyz
+        └── XDATCAR
+```
+
+The thermodynamic table follows `log_every`. Selecting atoms adds `atoms.csv` at the independent `track_every` interval. The previous checkpoint appears after the second save. Enable `save_init` for the initial state and `summary` for both metadata files. Each continuation writes a new segment under `resume-<step>/` without repeating the initial-state files.
+
+For both relaxation and MD, systems without a fully periodic 3D cell use `CONTCAR.extxyz` or `CONTCAR.unconverged.extxyz` for the final geometry. Slurm writes its own log separately. The default `%x-%j.log` uses the job name and ID. Check the last command in `run.sh` to identify which Python script runs.
 
 For OVITO, open `trajectories/md/md.xyz` or `trajectories/md/XDATCAR`. The XYZ file stores Cartesian positions, cell, periodicity and step. XDATCAR uses fractional coordinates and updates the header when the cell changes. The script skips XDATCAR with a message for systems without a fully periodic 3D cell. Use ASE for `.traj`.
 

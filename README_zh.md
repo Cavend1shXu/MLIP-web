@@ -100,17 +100,74 @@ python -m mlip_web.generate jobs/request.json --dest jobs/cu-sp
 
 ## 输出文件
 
-生成的 Python 脚本会在 `output` 指定的结果目录下按需创建子目录。下表列出相对路径。MD 续算在 `resume-步号/` 下使用相同的目录结构。
+下面以计算完成且开启可选输出为例。每棵文件树的根目录对应脚本中的 `output`。默认值 `.` 表示脚本所在目录。脚本按需创建子目录。建议各任务使用独立目录，避免覆盖同名的 `atoms.csv` 和 `CONTCAR`。
 
-| 目录 | 文件 |
-| --- | --- |
-| `structures/` | 末态结构 `CONTCAR`、`CONTCAR.unconverged`，以及可选的单帧 `sp.extxyz` 或 `relax.extxyz` |
-| `trajectories/relax/` 或 `trajectories/md/` | 全原子轨迹，包含 ASE `.traj`、扩展 `.xyz` 和 VASP `XDATCAR` |
-| `tables/` | 受力表 `forces.csv`、热力学记录 `steps.csv` 和指定原子记录 `atoms.csv` |
-| `logs/` | `relax.log` 或 `md.log` |
-| `checkpoints/` | MD 检查点及上一次副本，或可选的 `optimizer.restart` |
-| `metadata/` | 可选的 `summary.json` 和 MD 的 `settings.json` |
-| `initial_state/` | 可选的 MD 初速度和随机数状态 |
+### 单点能 · sp.py
+
+```text
+sp-out/
+├── tables/
+│   └── forces.csv
+├── metadata/
+│   └── summary.json
+└── structures/
+    └── sp.extxyz
+```
+
+总势能和可动原子的最大约束后力会打印到标准输出。受力表默认开启。关注原子留空时记录全部原子，填写编号或元素后只记录所选原子。开启 `summary` 保存 JSON 摘要，开启 `extxyz` 保存带计算结果的单帧结构。
+
+### 结构弛豫 · relax.py
+
+```text
+relax-out/
+├── logs/
+│   └── relax.log
+├── tables/
+│   └── atoms.csv
+├── checkpoints/
+│   └── optimizer.restart
+├── structures/
+│   ├── CONTCAR
+│   └── relax.extxyz
+└── trajectories/
+    └── relax/
+        ├── relax.traj
+        ├── relax.xyz
+        └── XDATCAR
+```
+
+先在标准输出确认 `Converged: True`，再将 `structures/CONTCAR` 用作下一步的输入。达到步数上限仍未收敛时，末态文件名为 `CONTCAR.unconverged`。指定跟踪原子后生成 `atoms.csv`。开启 `restart` 保存优化器状态，开启 `extxyz` 另存末态快照。
+
+### 分子动力学 · md.py
+
+```text
+md-out/
+├── logs/
+│   └── md.log
+├── tables/
+│   ├── steps.csv
+│   └── atoms.csv
+├── checkpoints/
+│   ├── checkpoint.json
+│   └── checkpoint.previous.json
+├── initial_state/
+│   ├── initial_velocities.npy
+│   └── rng_after_init.json
+├── metadata/
+│   ├── settings.json
+│   └── summary.json
+├── structures/
+│   └── CONTCAR
+└── trajectories/
+    └── md/
+        ├── md.traj
+        ├── md.xyz
+        └── XDATCAR
+```
+
+热力学表按 `log_every` 记录。指定跟踪原子后，`atoms.csv` 按独立的 `track_every` 记录。第二次保存检查点后才有上一份副本。开启 `save_init` 保存初始状态，开启 `summary` 保存两个元数据文件。每次续算在 `resume-步号/` 下另存一段，初始状态文件只在首次运行时保存。
+
+弛豫和 MD 的体系若缺少完整三维周期晶胞，末态结构使用 `CONTCAR.extxyz` 或 `CONTCAR.unconverged.extxyz`。Slurm 日志单独保存，默认文件名 `%x-%j.log` 来自作业名和作业号。实际执行的 Python 脚本以 `run.sh` 最后一条启动命令为准。
 
 在 OVITO 中打开 `trajectories/md/md.xyz` 或 `trajectories/md/XDATCAR`。XYZ 保存笛卡尔坐标、晶胞、周期边界和步号。XDATCAR 保存分数坐标，晶胞变化时更新文件头。体系缺少完整三维周期晶胞时，脚本会提示并跳过 XDATCAR。用 ASE 读取 `.traj`。
 
