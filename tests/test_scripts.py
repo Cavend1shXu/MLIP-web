@@ -121,24 +121,55 @@ class Scripts(unittest.TestCase):
                                          text=(self.root/"POSCAR").read_text()))
         self.assertEqual((summary["fixed"], summary["partial"]), ([1],[2]))
         self.execute("sp", pairs="1-2", summary=True, stress="GPa", extxyz=True)
-        result = json.loads((self.root/"summary.json").read_text())
+        result = json.loads((self.root/"metadata/summary.json").read_text())
+        self.assertTrue((self.root / "structures/sp.extxyz").exists())
         self.assertAlmostEqual(result["distance_1_2_A"], 3)
-        with (self.root/"forces.csv").open() as f:
+        with (self.root/"tables/forces.csv").open() as f:
             rows = list(csv.DictReader(f))
         self.assertGreater(float(rows[0]["raw_norm_eV_A"]), 0)
         self.assertEqual(float(rows[0]["constrained_norm_eV_A"]), 0)
         self.assertEqual(float(rows[1]["constrained_Fx_eV_A"]), 0)
 
+    def check_trajectories(self, output, name, steps):
+        folder = output / "trajectories" / name
+        reference = read(folder / (name + ".traj"), index=":")
+        self.assertEqual([frame.info["step"] for frame in reference], steps)
+        for path, fmt in ((name + ".xyz", "extxyz"), ("XDATCAR", "vasp-xdatcar")):
+            frames = read(folder / path, index=":", format=fmt)
+            self.assertEqual(len(frames), len(reference))
+            for actual, expected in zip(frames, reference):
+                np.testing.assert_array_equal(actual.numbers, expected.numbers)
+                np.testing.assert_array_equal(actual.pbc, expected.pbc)
+                np.testing.assert_allclose(actual.positions, expected.positions, atol=1e-8)
+                np.testing.assert_allclose(actual.cell, expected.cell, atol=1e-8)
+        return reference[-1]
+
     def test_relax(self):
         for mode in ("fixed", "plane", "custom", "full"):
             with self.subTest(mode=mode):
-                self.execute("relax", output=mode, cell=mode, xx=True, steps="2", fmax="1e-8")
-                last = read(self.root / mode / "relax.traj")
-                self.assertTrue((self.root / mode / "CONTCAR.unconverged").exists())
+                self.execute("relax", output=mode, cell=mode, xx=True, steps="2", fmax="1e-8",
+                             save_every="3", restart=True)
+                output = self.root / mode
+                last = self.check_trajectories(output, "relax", [0, 2])
+                self.assertTrue((output / "structures/CONTCAR.unconverged").exists())
+                self.assertTrue((output / "logs/relax.log").exists())
+                self.assertTrue((output / "checkpoints/optimizer.restart").exists())
+                self.assertTrue((output / "tables/atoms.csv").exists())
                 if mode == "fixed":
                     np.testing.assert_allclose(last.positions[0], self.atoms.positions[0])
                 if mode == "plane":
                     np.testing.assert_allclose(last.cell[2], self.atoms.cell[2])
+
+    def test_nonperiodic_trajectory_and_format_selection(self):
+        molecule = Atoms(self.atoms, constraint=[], cell=None, pbc=False)
+        write(self.root / "molecule.xyz", molecule, format="xyz")
+        result = self.execute("relax", structure="molecule.xyz", fixed="0", steps="1",
+                              save_traj=False, output="molecule")
+        folder = self.root / "molecule/trajectories/relax"
+        self.assertIn("XDATCAR skipped", result)
+        self.assertEqual({p.name for p in folder.iterdir()}, {"relax.xyz"})
+        self.assertFalse(read(folder / "relax.xyz").pbc.any())
+        self.assertTrue((self.root / "molecule/structures/CONTCAR.unconverged.extxyz").exists())
 
     def test_checkpoint(self):
         write(self.root / "bulk.vasp", Atoms(self.atoms, constraint=[]), format="vasp")
@@ -152,12 +183,14 @@ class Scripts(unittest.TestCase):
                 self.execute("md", **settings, output=ensemble+"-full", length="100")
                 self.execute("md", **settings, output=ensemble, length="37")
                 self.execute("md", resume=True, output=ensemble, length="100", length_unit="steps",
-                             checkpoint=ensemble+"/checkpoint.json")
+                             checkpoint=ensemble+"/checkpoints/checkpoint.json")
                 full = self.root/(ensemble+"-full")
                 part = self.root/ensemble
                 continued = part/"resume-37"
+                self.check_trajectories(part, "md", [*range(0, 36, 5), 37])
+                self.check_trajectories(continued, "md", list(range(40, 101, 5)))
                 def state(folder):
-                    return json.loads((folder/"checkpoint.json").read_text())
+                    return json.loads((folder/"checkpoints/checkpoint.json").read_text())
                 a, b = state(full), state(continued)
                 self.assertEqual(a["rng"], b["rng"])
                 self.assertEqual(b["step"], 100)
@@ -167,7 +200,7 @@ class Scripts(unittest.TestCase):
                     for key, value in fields.items():
                         np.testing.assert_allclose(value, b["internal"][name][key], atol=1e-11)
                 def steps(folder):
-                    with (folder/"steps.csv").open() as f:
+                    with (folder/"tables/steps.csv").open() as f:
                         return [int(row["step"]) for row in csv.DictReader(f)]
                 self.assertEqual(steps(part)+steps(continued), list(range(101)))
 
@@ -179,7 +212,7 @@ class Scripts(unittest.TestCase):
         script = self.root / "md.py"
         script.write_text(source, encoding="utf-8")
         subprocess.run([sys.executable, str(script)], check=True, capture_output=True)
-        config = json.loads((self.root / "settings.json").read_text())
+        config = json.loads((self.root / "metadata/settings.json").read_text())
         self.assertEqual(config["seed"], int.from_bytes(b"demo-01", "big"))
         self.assertEqual(config["temperature"], 600)
         self.assertIsNone(config["initial"])

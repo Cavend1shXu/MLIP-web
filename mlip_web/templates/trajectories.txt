@@ -1,0 +1,51 @@
+from contextlib import ExitStack, contextmanager
+from itertools import groupby
+from ase.io.trajectory import Trajectory
+
+
+def write_xdatcar_frame(file, atoms, frame, previous_cell):
+    """Repeat the VASP header only when a variable cell changes."""
+    cell = atoms.cell.array
+    if not np.array_equal(cell, previous_cell):
+        groups = [(symbol, len(list(group))) for symbol, group in groupby(atoms.get_chemical_symbols())]
+        print("MLIP-web", "1.0", sep="\n", file=file)
+        np.savetxt(file, cell, fmt="%.16g")
+        print(*(symbol for symbol, count in groups), file=file)
+        print(*(count for symbol, count in groups), file=file)
+    print(f"Direct configuration={frame:6d}", file=file)
+    np.savetxt(file, atoms.get_scaled_positions(wrap=False), fmt="%.16g")
+    return cell.copy()
+
+
+@contextmanager
+def trajectory_writer(name, atoms):
+    """Stream each saved frame in atom order without wrapping the positions."""
+    folder = Path("trajectories") / name
+    with ExitStack() as stack:
+        traj = xyz = xdatcar = None
+        if C["save_traj"]:
+            traj = stack.enter_context(Trajectory(result_file(folder, name + ".traj"), "w", atoms))
+        if C["save_xyz"]:
+            xyz = stack.enter_context(result_file(folder, name + ".xyz").open("w", encoding="utf-8"))
+        if C["save_xdatcar"]:
+            if atoms.cell.rank == 3 and atoms.pbc.all():
+                xdatcar = stack.enter_context(result_file(folder, "XDATCAR").open("w", encoding="utf-8"))
+            else:
+                print("XDATCAR skipped: a fully periodic 3D cell is required.")
+        frame = 0
+        previous_cell = None
+
+        def save(step):
+            nonlocal frame, previous_cell
+            frame += 1
+            atoms.info["step"] = step
+            if traj is not None:
+                traj.write()
+            if xyz is not None:
+                write(xyz, atoms, format="extxyz", columns=["symbols", "positions"], write_results=False)
+                xyz.flush()
+            if xdatcar is not None:
+                previous_cell = write_xdatcar_frame(xdatcar, atoms, frame, previous_cell)
+                xdatcar.flush()
+
+        yield save

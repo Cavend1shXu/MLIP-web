@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README_zh.md)
 
-[Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting)
+[Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Output files](#output-files) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting)
 
 MLIP-web is a **local input generator for ASE and MACE**. Use the WebUI, ask an AI agent to follow the repository's [mlip-inputs skill](skills/mlip-inputs/SKILL.md), or generate scripts directly from the command line. All three use the same validation rules and script templates.
 
@@ -77,6 +77,24 @@ The first command prints a JSON map of filenames to source. The second creates `
 
 **Constraints** come from the structure. POSCAR, CONTCAR and `.vasp` files can carry Selective Dynamics flags. Ordinary CIF files omit these flags. XYZ files without a cell describe a nonperiodic system. **Expected fixed atoms** checks only the number of fully fixed atoms. The interface counts partially constrained atoms separately.
 
+## Output files
+
+The generated Python script creates subdirectories under `output` as needed. Paths below are relative to that directory. Each MD continuation uses the same layout inside `resume-<step>/`.
+
+| Directory | Contents |
+| --- | --- |
+| `structures/` | Final structures such as `CONTCAR`, `CONTCAR.unconverged` and optional single-frame `sp.extxyz` or `relax.extxyz` |
+| `trajectories/relax/` or `trajectories/md/` | Full trajectories in ASE `.traj`, extended `.xyz` and VASP `XDATCAR` formats |
+| `tables/` | `forces.csv`, `steps.csv` and selected-atom `atoms.csv` |
+| `logs/` | `relax.log` or `md.log` |
+| `checkpoints/` | MD checkpoint and previous copy, or optional `optimizer.restart` |
+| `metadata/` | Optional `summary.json` and MD `settings.json` |
+| `initial_state/` | Optional MD initial velocities and RNG state |
+
+For OVITO, open `trajectories/md/md.xyz` or `trajectories/md/XDATCAR`. The XYZ file stores Cartesian positions, cell, periodicity and step. XDATCAR uses fractional coordinates and updates the header when the cell changes. The script skips XDATCAR with a message for systems without a fully periodic 3D cell. Use ASE for `.traj`.
+
+All three formats are enabled by default and share the `save_every` interval. Use the checkboxes or edit `save_traj`, `save_xyz` and `save_xdatcar` in the script's `C` dictionary. The last step is always included. A continuation starts after the checkpoint step to avoid duplicating the boundary frame.
+
 ## Copper example
 
 Use an ideal face-centered cubic copper crystal to generate all four files. ASE is sufficient to build the structure, inspect it and export the scripts. The settings below illustrate the workflow. Choose parameters appropriate for your model and hardware before running a calculation.
@@ -111,11 +129,11 @@ This example assumes a single-head model that supports Cu. The path is a placeho
 ### 3. Export single-point and relaxation scripts
 
 - In **Single point**, choose **Raw + constrained** forces and enter `1` under **Atoms · IDs or element**. In **Distances and output**, enter `1-2` under **Atom pairs**, choose **Minimum image** and keep `forces.csv` enabled. Set the output directory to `sp-out` and download `sp.py`. The initial distance `distance_1_2_A` should be about **2.545584 Å**, matching the distance printed by the structure generator.
-- In **Relaxation**, choose BFGS and a fixed cell. Set the force threshold to `0.02` eV/Å, the maximum number of steps to `500` and the maximum displacement per step to `0.2` Å. Set the output directory to `relax-out` and download `relax.py`. The script writes `CONTCAR` on convergence or `CONTCAR.unconverged` if it reaches the step limit without converging.
+- In **Relaxation**, choose BFGS and a fixed cell. Set the force threshold to `0.02` eV/Å, the maximum number of steps to `500` and the maximum displacement per step to `0.2` Å. Set the output directory to `relax-out` and download `relax.py`. The script writes `structures/CONTCAR` on convergence or `structures/CONTCAR.unconverged` if it reaches the step limit without converging.
 
 ### 4. Export the molecular dynamics script
 
-Choose **Molecular dynamics**. Start from `POSCAR` or use `relax-out/CONTCAR` after a converged relaxation. Choose CPU if you have no GPU.
+Choose **Molecular dynamics**. Start from `POSCAR` or use `relax-out/structures/CONTCAR` after a converged relaxation. Choose CPU if you have no GPU.
 
 | Field | Example |
 | --- | --- |
@@ -127,7 +145,7 @@ Choose **Molecular dynamics**. Start from `POSCAR` or use `relax-out/CONTCAR` af
 | Settings and summary | Enabled |
 | Output directory | `md-out` |
 
-Download `md.py`. The script records positions, displacements and raw forces for atom 1 in `atoms.csv`. With these settings a complete run should produce 401 frames in `md.traj` and 2,001 data rows in `steps.csv`, including the initial and final states. Change `seed_label` to select a different random seed. With `initial` set to `None`, the initial velocities use the target temperature.
+Download `md.py`. The script records positions, displacements and raw forces for atom 1 in `md-out/tables/atoms.csv`. A complete run should produce 401 frames in each file under `md-out/trajectories/md/` and 2,001 data rows in `md-out/tables/steps.csv`, including the initial and final states. Change `seed_label` to select a different random seed. With `initial` set to `None`, the initial velocities use the target temperature.
 
 ### 5. Optionally export a Slurm script
 
@@ -163,7 +181,7 @@ For Slurm, transfer the structure, weights, `md.py` and `run.sh` to the cluster 
 
 ## Restart and troubleshooting
 
-- **Continue an MD run.** Select **Resume checkpoint** and enter `md-out/checkpoint.json`. Keep the same model, head, precision and device. To extend a completed 2 ps run to 3 ps, set the cumulative target to `3` ps. Keep `md-out` as the output directory. The new segment goes into `md-out/resume-2000/`. For MTK restarts, keep the same ASE version and computing environment.
+- **Continue an MD run.** Select **Resume checkpoint** and enter `md-out/checkpoints/checkpoint.json`. For an older run, use its original checkpoint path. Keep the same model, head, precision and device. To extend a completed 2 ps run to 3 ps, set the cumulative target to `3` ps. Keep `md-out` as the output directory. The new segment goes into `md-out/resume-2000/`. For MTK restarts, keep the same ASE version and computing environment.
 - **Model loading fails.** Check the path relative to the script and verify the head name. The **Ready** status confirms form validation. The script checks file access and model compatibility at runtime.
 - **Unexpected fixed atom count.** Check Selective Dynamics flags in the actual input file and compare it with the inspected copy.
 - **Repeat a run.** Use a fresh output directory to preserve earlier results. If clipboard access fails, use **Download**.

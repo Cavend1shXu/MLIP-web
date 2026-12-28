@@ -17,6 +17,12 @@ Use one JSON object. Input keys and enum values are case-sensitive. Use JSON boo
 | `track` | Element symbol such as `"Cu"` or 1-based IDs such as `"1, 2"` in file order. |
 | `slurm` | Set to `true` to include `run.sh`. See Slurm below for standalone generation. |
 
+## Trajectories · 轨迹
+
+For `relax` and `md` (including restarts), `save_traj`, `save_xyz` and `save_xdatcar` default to true. Set individual flags to false to omit a format. Files go under `trajectories/relax/` or `trajectories/md/` inside the result root. Use extended `.xyz` or `XDATCAR` for OVITO. XDATCAR requires a fully periodic 3D cell. The formats share `save_every`, restored from the checkpoint on continuation.
+
+The script creates `tables/`, `structures/`, `logs/`, `checkpoints/`, `metadata/` and `initial_state/` as needed. For example, use `relax-out/structures/CONTCAR` to start MD after relaxation.
+
 ## Single point · 单点能
 
 ```json
@@ -52,7 +58,7 @@ Use one JSON object. Input keys and enum values are case-sensitive. Use JSON boo
 ## MD restart · 检查点续算
 
 ```json
-{"task":"md","resume":true,"checkpoint":"md-out/checkpoint.json","model":"models/mace.model","output":"md-out","length":3,"length_unit":"ps"}
+{"task":"md","resume":true,"checkpoint":"md-out/checkpoints/checkpoint.json","model":"models/mace.model","output":"md-out","length":3,"length_unit":"ps"}
 ```
 
 Match the original model, head, device, precision and environment. Supply the cumulative target, e.g. 3 ps to add 1 ps to a 2 ps checkpoint. Leave out structure, thermostat, seed and other fresh-run settings. The script restores the saved state at runtime and writes a new segment under `output`.

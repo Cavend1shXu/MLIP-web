@@ -12,8 +12,14 @@ PYTHON = {
                "'cpu' for small systems, 'cuda' for the first visible GPU and longer runs."),
     "dtype": ("'float32' 节省显存，'float64' 用于精度敏感的能量差或能量漂移检查。",
               "'float32' saves memory. Use 'float64' for sensitive energy differences or drift checks."),
-    "output": ("结果目录，'.' 为脚本目录。每个实验建议独立目录，如 'run-01'。",
-               "Result directory. '.' means the script folder. Use a separate folder per run, e.g. 'run-01'."),
+    "output": ("结果根目录，'.' 为脚本目录。按用途自动建子目录，如 tables、structures、trajectories、logs、checkpoints、metadata。",
+               "Result root. '.' means the script folder. Creates tables, structures, trajectories, logs, checkpoints and metadata as needed."),
+    "save_traj": ("True 保存 ASE 二进制轨迹，保留约束和计算信息。False 关闭。路径为 trajectories/任务名/任务名.traj。",
+                  "True saves the ASE trajectory with constraints and calculation data under trajectories/<task>/<task>.traj. False skips it."),
+    "save_xyz": ("True 保存扩展 XYZ 多帧轨迹，含坐标（Å）、晶胞、周期边界和步号，适合 OVITO。False 关闭。",
+                 "True saves extended XYZ with positions (Å), cell, PBC and step for OVITO. False skips it."),
+    "save_xdatcar": ("True 保存 XDATCAR 分数坐标轨迹，适合 OVITO 和 VASP 后处理。仅完整三维周期晶胞可用。False 关闭。",
+                     "True saves fractional coordinates in XDATCAR for OVITO and VASP tools. Requires a fully periodic 3D cell. False skips it."),
     "structure": ("输入结构路径，如 'POSCAR'、'CONTCAR' 或 'slab.cif'。相对路径从脚本目录算起。",
                   "Input path, e.g. 'POSCAR', 'CONTCAR' or 'slab.cif'. Relative paths start at the script folder."),
     "format": ("'auto' 自动识别，'vasp' 读取固定标记，'cif' 晶体，'xyz' 普通坐标，'extxyz' 含晶胞或属性。",
@@ -30,12 +36,12 @@ PYTHON = {
                  "True adds eV per atom for matching compositions. False reports total potential energy in eV only."),
     "raw_max": ("True 另报全部原子的最大原始合力及编号，单位 eV/Å。False 只报可动原子最大力。",
                 "True adds the largest raw force in eV/Å and its ID. False keeps only the mobile maximum."),
-    "csv": ("True 将受力写入 forces.csv，False 在终端打印。",
-            "True writes forces.csv. False prints forces to the console."),
-    "summary": ("True 输出 summary.json，便于批量汇总。False 关闭。",
-                "True writes summary.json for batch analysis. False disables it."),
-    "extxyz": ("True 额外保存带结果的扩展 XYZ，便于用 ASE 读取。False 关闭。",
-               "True adds extended XYZ with results for ASE analysis. False disables it."),
+    "csv": ("True 将受力写入 tables/forces.csv，False 在终端打印。",
+            "True writes tables/forces.csv. False prints forces to the console."),
+    "summary": ("True 输出 metadata/summary.json，便于批量汇总。False 关闭。",
+                "True writes metadata/summary.json for batch analysis. False disables it."),
+    "extxyz": ("True 在 structures/ 额外保存单帧扩展 XYZ，包含计算结果。False 关闭。",
+               "True saves a single extended XYZ snapshot with results under structures/. False disables it."),
     "pairs": ("原子对列表，[] 关闭测距，[[1, 2], [1, 3]] 输出两组距离。编号从 1 开始，单位 Å。",
               "Atom pairs. [] skips distances. [[1, 2], [1, 3]] measures two pairs in Å using 1-based IDs."),
     "minimum_image": ("True 按周期边界取最近镜像，适合跨胞近邻。False 使用直接笛卡尔距离。",
@@ -56,14 +62,14 @@ PYTHON = {
              "None for fixed/full. For plane/custom use six booleans in xx yy zz yz xz xy order. True allows strain. XY uses [True, True, False, False, False, True]."),
     "pressure": ("外压，单位 GPa。0 为零外压，正值表示压缩。仅用于变胞优化或 NPT。",
                  "External pressure in GPa. Zero for no applied pressure, positive for compression. Used for variable cells or NPT."),
-    "save_every": ("轨迹间隔，正整数。弛豫每 1 步、MD 每 5 步是常用起点。间隔大可节省空间。",
-                   "Trajectory interval in steps. Try 1 for relaxation or 5 for MD. Larger intervals save disk space."),
-    "restart": ("True 保存 optimizer.restart，配合同一步结构用于重启。False 关闭。",
-                "True saves optimizer.restart for the matching geometry. False disables it."),
+    "save_every": ("三个轨迹格式共用的保存间隔，单位为步。弛豫常用 1，MD 常用 5。末步总是保存。",
+                   "Shared trajectory interval in steps. Try 1 for relaxation or 5 for MD. Always saves the last step."),
+    "restart": ("True 保存 checkpoints/optimizer.restart，配合同一步结构用于重启。False 关闭。",
+                "True saves checkpoints/optimizer.restart for the matching geometry. False disables it."),
     "detail": ("None 使用 ASE 默认值。BFGS 填初始曲率 70 eV/Å²，FIRE 填初始步长 0.1（ASE 单位），LBFGS 填历史长度 100 步。",
                "None for ASE defaults. BFGS uses initial curvature (70 eV/Å²), FIRE uses an initial step (0.1 ASE units), LBFGS uses history length (100 steps)."),
-    "resume": ("None 从结构开始，或填检查点路径如 'run-01/checkpoint.json'。续算恢复原参数与积分器状态。",
-               "None starts from the structure. A path such as 'run-01/checkpoint.json' restores the saved settings and integrator."),
+    "resume": ("None 从结构开始，或填检查点路径如 'md-out/checkpoints/checkpoint.json'。续算恢复原参数与积分器状态。",
+               "None starts from the structure. A path such as 'md-out/checkpoints/checkpoint.json' restores the saved settings and integrator."),
     "length": ("累计目标，按 length_unit 填总时长或总步数。续算从第 2000 步到第 3000 步填 3000。",
                "Cumulative target in length_unit. To continue from step 2000 to 3000, enter 3000."),
     "length_unit": ("'ps' 按物理时长，'steps' 按整数步数。1 fs 步长下 10 ps 对应 10000 步。",
@@ -90,8 +96,8 @@ PYTHON = {
                     "Steps between position, displacement and force records. Applies when track selects atoms."),
     "checkpoint_every": ("完整检查点间隔，正整数步，如 1000。减小间隔可减少中断后的重算量。",
                          "Positive checkpoint interval in steps, e.g. 1000. Shorter intervals reduce work lost on interruption."),
-    "save_init": ("True 另存初速度和初始化后的随机状态，用于对照实验。False 关闭。",
-                  "True also saves initial velocities and RNG state for paired runs. False disables this output."),
+    "save_init": ("True 在 initial_state/ 保存初速度和初始化后的随机状态，用于对照实验。False 关闭。",
+                  "True saves initial velocities and RNG state in initial_state/ for paired runs. False disables this output."),
     "reference": ("None 关闭高度，[1, 2, 3] 指定参考原子，['Cu', 4] 选初始最高的 4 个 Cu。按逐帧平均 Z 计算相对高度 Å。",
                   "None disables height. [1, 2, 3] selects IDs. ['Cu', 4] selects the initial top four Cu. Height in Å uses their current mean Z."),
     "seed_label": ("随机种子，填数字字符串 '42' 或文本 'demo-01'。初速度和 Langevin 热浴共用随机数流。",
@@ -108,8 +114,8 @@ def python_settings(config, lang, detailed):
         if key == "track" and "forces" in config:
             note += " None 输出全部原子。" if lang == "zh" else " None reports all atoms."
         if key == "summary" and "ensemble" in config:
-            note = ("True 保存 settings.json 和 summary.json，便于复查模拟设置。False 关闭。" if lang == "zh"
-                    else "True saves settings.json and summary.json for reproducibility. False disables them.")
+            note = ("True 在 metadata/ 保存 settings.json 和 summary.json，便于复查模拟设置。False 关闭。" if lang == "zh"
+                    else "True saves settings.json and summary.json in metadata/ for reproducibility. False disables them.")
         lines.append(f"    {key!r}: {value!r},  # {note}")
     return "\n".join([*lines, "}"])
 

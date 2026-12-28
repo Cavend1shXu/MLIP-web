@@ -9,6 +9,7 @@ from .annotations import python_settings, shell_note
 
 TEMPLATES = Path(__file__).with_name("templates")
 FILES = {"sp": "sp.py", "relax": "relax.py", "md": "md.py"}
+TRAJECTORY_FLAGS = ("save_traj", "save_xyz", "save_xdatcar")
 
 
 class InvalidField(ValueError):
@@ -77,6 +78,8 @@ def render(data):
         dtype=option("dtype", ["float32", "float64"]),
         output=value("output", ".") or ".",
     )
+    if task != "sp":
+        config.update({key: flag(key, True) for key in TRAJECTORY_FLAGS})
     if not resume:
         config.update(structure=value("structure", "POSCAR", True),
                       format=option("format", ["auto", "vasp", "cif", "xyz", "extxyz"]),
@@ -191,7 +194,10 @@ def render(data):
         }
         header += notes[task][lang == "en"] + "\n"
     code = header + python_settings(config, lang, flag("comments", True)) + "\n\n"
-    code += read_template("common") + "\n" + read_template(task)
+    code += read_template("common") + "\n"
+    if task != "sp":
+        code += read_template("trajectories") + "\n\n"
+    code += read_template(task)
     return code
 
 

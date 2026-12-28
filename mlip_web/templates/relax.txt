@@ -1,6 +1,5 @@
 import csv
 from ase.filters import FrechetCellFilter
-from ase.io.trajectory import Trajectory
 from ase.optimize import BFGS, FIRE, LBFGS
 
 atoms = load()
@@ -13,22 +12,22 @@ if C["cell"] != "fixed":
         raise ValueError("Cell relaxation requires a periodic 3D cell")
     atoms.get_stress()
     target = FrechetCellFilter(atoms, mask=C["mask"], scalar_pressure=C["pressure"] * units.GPa)
-options = {"maxstep": C["maxstep"], "logfile": str(OUT / "relax.log")}
+options = {"maxstep": C["maxstep"], "logfile": str(result_file("logs", "relax.log"))}
 if C["restart"]:
-    options["restart"] = str(OUT / "optimizer.restart")
+    options["restart"] = str(result_file("checkpoints", "optimizer.restart"))
 if C["detail"] is not None:
     options[{"BFGS": "alpha", "FIRE": "dt", "LBFGS": "memory"}[C["method"]]] = C["detail"]
 optimizer = {"BFGS": BFGS, "FIRE": FIRE, "LBFGS": LBFGS}[C["method"]](target, **options)
 last = -1
-with Trajectory(OUT / "relax.traj", "w", atoms) as trajectory:
+with trajectory_writer("relax", atoms) as save_frame:
     def record():
         global last
         if optimizer.nsteps == last:
             return
         last = optimizer.nsteps
-        trajectory.write()
+        save_frame(last)
         if selected:
-            with (OUT / "atoms.csv").open("w" if last == 0 else "a", newline="") as file:
+            with result_file("tables", "atoms.csv").open("w" if last == 0 else "a", newline="") as file:
                 writer = csv.writer(file)
                 if last == 0:
                     writer.writerow(["step", "atom", "x_A", "y_A", "z_A", "displacement_A"])
@@ -47,4 +46,4 @@ if target is not atoms:
     print("Stress residual (GPa, xx yy zz yz xz xy):", stress)
 save_structure(atoms, "CONTCAR" if converged else "CONTCAR.unconverged")
 if C["extxyz"]:
-    write(OUT / "relax.extxyz", atoms)
+    write(result_file("structures", "relax.extxyz"), atoms)

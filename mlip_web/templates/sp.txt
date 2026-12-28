@@ -39,11 +39,11 @@ for i in selected or range(len(atoms)):
     if selected or not C["csv"]:
         print(*row)
 if C["csv"]:
-    with (OUT / "forces.csv").open("w", newline="") as file:
+    with result_file("tables", "forces.csv").open("w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(header)
         writer.writerows(rows)
 if C["summary"]:
-    (OUT / "summary.json").write_text(json.dumps(result, indent=2))
+    result_file("metadata", "summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
 if C["extxyz"]:
-    write(OUT / "sp.extxyz", atoms)
+    write(result_file("structures", "sp.extxyz"), atoms)

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-from .generator import FILES, InvalidField, render, slurm
+from .generator import FILES, TRAJECTORY_FLAGS, InvalidField, render, slurm
 
 
 COMMON = {"task", "lang", "comments", "device", "slurm"}
@@ -22,7 +22,7 @@ SLURM = {"job", "partition", "cpus", "memory", "mem_mode", "time",
          "account", "qos", "constraint", "workdir", "log", "error", "module", "env_mode",
          "OMP", "MKL", "OPENBLAS", "launch"}
 FLAGS = {"comments", "slurm", "per_atom", "raw_max", "csv", "summary", "extxyz", "restart",
-         "xx", "yy", "zz", "yz", "xz", "xy", "save_init", "height", "resume"}
+         "xx", "yy", "zz", "yz", "xz", "xy", "save_init", "height", "resume", *TRAJECTORY_FLAGS}
 OPTIONS = {"gpu_mode": ("gpus", "gres"), "mem_mode": ("node", "cpu"),
            "env_mode": ("default", "conda", "venv", "python"), "launch": ("python", "srun"),
            "device": ("cpu", "cuda"), "lang": ("zh", "en")}
@@ -100,6 +100,8 @@ def generate(data, slurm_only=False):
             allowed.add("env")
     if not slurm_only:
         allowed.update(python_fields(data))
+        if task != "sp":
+            allowed.update(TRAJECTORY_FLAGS)
     extra = data.keys() - allowed
     if extra:
         raise ValueError("unexpected fields: " + ", ".join(sorted(extra)))

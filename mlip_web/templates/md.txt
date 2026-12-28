@@ -5,7 +5,6 @@ import ase
 from importlib.metadata import version, PackageNotFoundError
 from ase import Atoms
 from ase.constraints import dict2constraint
-from ase.io.trajectory import Trajectory
 from ase.md import Langevin, VelocityVerlet
 from ase.md.nose_hoover_chain import MTKNPT
 from ase.md.velocitydistribution import thermalize_momenta
@@ -31,6 +30,8 @@ if source:
         raise ValueError("Checkpoint version, environment or model mismatch")
     C = state["config"]
     C.update(output=REQUEST["output"], model=REQUEST["model"])
+    for key in ("save_traj", "save_xyz", "save_xdatcar"):
+        C[key] = REQUEST[key]
     atoms = Atoms(**state["atoms"])
     atoms.set_constraint([dict2constraint(c) for c in state["constraints"]])
     origin = np.array(state["origin"])
@@ -113,30 +114,32 @@ def checkpoint(step):
         "internal": {name: {f: getattr(obj, f).tolist() for f in fields}
                      for name, (obj, fields) in variables.items()},
     }
-    path = OUT / "checkpoint.json"
-    temp = OUT / "checkpoint.tmp"
+    path = result_file("checkpoints", "checkpoint.json")
+    temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(record, allow_nan=False), encoding="utf-8")
     if path.exists():
-        os.replace(path, OUT / "checkpoint.previous.json")
+        os.replace(path, path.with_name("checkpoint.previous.json"))
     os.replace(temp, path)
 
 # Each continuation has its own output segment and retains global step numbers.
 if source:
     OUT = segment / f"resume-{start}"
     OUT.mkdir()
-if (OUT / "checkpoint.json").exists():
+if (OUT / "checkpoints" / "checkpoint.json").exists() or (OUT / "checkpoint.json").exists():
     raise FileExistsError("Choose a new output directory or resume from a checkpoint")
 if not source and C["save_init"]:
-    np.save(OUT / "initial_velocities.npy", atoms.get_velocities())
-    (OUT / "rng_after_init.json").write_text(json.dumps(rng.bit_generator.state))
+    np.save(result_file("initial_state", "initial_velocities.npy"), atoms.get_velocities())
+    result_file("initial_state", "rng_after_init.json").write_text(json.dumps(rng.bit_generator.state))
 if C["summary"]:
-    (OUT / "settings.json").write_text(json.dumps(C, indent=2), encoding="utf-8")
-with (OUT / "steps.csv").open("w", newline="") as log, (OUT / "md.log").open("w") as report, \
-        Trajectory(OUT / "md.traj", "w", atoms) as trajectory:
+    result_file("metadata", "settings.json").write_text(json.dumps(C, indent=2), encoding="utf-8")
+with ExitStack() as files:
+    log = files.enter_context(result_file("tables", "steps.csv").open("w", newline=""))
+    report = files.enter_context(result_file("logs", "md.log").open("w"))
+    save_frame = files.enter_context(trajectory_writer("md", atoms))
     writer = csv.writer(log)
     writer.writerow(["step", "time_fs", "T_K", "Epot_eV", "Ekin_eV", "Etot_eV"])
     if selected:
-        track = (OUT / "atoms.csv").open("w", newline="")
+        track = files.enter_context(result_file("tables", "atoms.csv").open("w", newline=""))
         track_writer = csv.writer(track)
         track_writer.writerow(["step", "atom", "x_A", "y_A", "z_A", "displacement_A",
                                "Fx_eV_A", "Fy_eV_A", "Fz_eV_A", "height_A"])
@@ -156,17 +159,14 @@ with (OUT / "steps.csv").open("w", newline="") as log, (OUT / "md.log").open("w"
                 track_writer.writerow([step, i + 1, *positions[i], np.linalg.norm(positions[i]-origin[i]),
                                        *forces[i], height])
         if step % C["save_every"] == 0 or step == end:
-            atoms.info["step"] = step
-            trajectory.write()
+            save_frame(step)
         if step % C["checkpoint_every"] == 0 or step == end:
             log.flush()
             report.flush()
             if selected:
                 track.flush()
             checkpoint(step)
-    if selected:
-        track.close()
 save_structure(atoms)
 if C["summary"]:
-    (OUT / "summary.json").write_text(json.dumps({"steps": end, "time_fs": end * dt}))
+    result_file("metadata", "summary.json").write_text(json.dumps({"steps": end, "time_fs": end * dt}))
 print("Completed steps:", end, "seed:", C["seed_label"])

@@ -11,6 +11,12 @@ OUT = ROOT / C["output"]
 OUT.mkdir(parents=True, exist_ok=True)
 
 
+def result_file(category, name):
+    folder = OUT / category
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / name
+
+
 def load():
     frame = C["frame"]
     index = -1 if frame == "last" else 0 if frame == "first" else frame - 1
@@ -62,6 +68,6 @@ def indices(atoms, selection):
 
 def save_structure(atoms, name="CONTCAR"):
     if atoms.cell.rank == 3 and atoms.pbc.all():
-        write(OUT / name, atoms, format="vasp", direct=True)
+        write(result_file("structures", name), atoms, format="vasp", direct=True)
     else:
-        write(OUT / (name + ".extxyz"), atoms, format="extxyz")
+        write(result_file("structures", name + ".extxyz"), atoms, format="extxyz")

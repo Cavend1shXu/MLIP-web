@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-[快速启动](#快速启动) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查)
+[快速启动](#快速启动) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [输出文件](#输出文件) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查)
 
 MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可以在 WebUI 中填写参数，也可以让 AI Agent 使用仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md)，或直接通过命令行生成文件。三种方式共用参数校验和脚本模板。
 
@@ -75,6 +75,24 @@ python -m mlip_web.generate jobs/request.json --dest jobs/cu-sp
 
 **固定原子**由结构文件中的约束决定。POSCAR、CONTCAR 和 `.vasp` 可携带 Selective Dynamics 标记，常规 CIF 不保留这些标记。普通 XYZ 缺少晶胞时按非周期体系处理。填写「预期固定原子数」只会核对完全固定的数量，部分固定原子另计。
 
+## 输出文件
+
+生成的 Python 脚本会在 `output` 指定的结果目录下按需创建子目录。下表列出相对路径。MD 续算在 `resume-步号/` 下使用相同的目录结构。
+
+| 目录 | 文件 |
+| --- | --- |
+| `structures/` | 末态结构 `CONTCAR`、`CONTCAR.unconverged`，以及可选的单帧 `sp.extxyz` 或 `relax.extxyz` |
+| `trajectories/relax/` 或 `trajectories/md/` | 全原子轨迹，包含 ASE `.traj`、扩展 `.xyz` 和 VASP `XDATCAR` |
+| `tables/` | 受力表 `forces.csv`、热力学记录 `steps.csv` 和指定原子记录 `atoms.csv` |
+| `logs/` | `relax.log` 或 `md.log` |
+| `checkpoints/` | MD 检查点及上一次副本，或可选的 `optimizer.restart` |
+| `metadata/` | 可选的 `summary.json` 和 MD 的 `settings.json` |
+| `initial_state/` | 可选的 MD 初速度和随机数状态 |
+
+在 OVITO 中打开 `trajectories/md/md.xyz` 或 `trajectories/md/XDATCAR`。XYZ 保存笛卡尔坐标、晶胞、周期边界和步号。XDATCAR 保存分数坐标，晶胞变化时更新文件头。体系缺少完整三维周期晶胞时，脚本会提示并跳过 XDATCAR。用 ASE 读取 `.traj`。
+
+三种格式默认同时开启，共用 `save_every` 保存间隔。可在界面中分别勾选，也可修改脚本顶部 `C` 字典里的 `save_traj`、`save_xyz`、`save_xdatcar`。末步始终保存。续算从检查点之后开始记录，避免重复边界帧。
+
 ## 铜晶体示例
 
 用一个理想的面心立方铜晶体练习生成四个文件。只需 ASE 就能完成结构生成、核对和脚本导出。示例参数用于演示操作，运行计算时请按模型和硬件调整。
@@ -107,11 +125,11 @@ python examples/copper/make_structure.py
 ### 3. 导出单点能和弛豫脚本
 
 - **单点能**选择「原始力 + 约束后力」，关注原子填 `1`。展开「原子间距与输出」，填 `1-2`，选「最小镜像」并保留 `forces.csv`。在「目录与脚本注释」中将输出目录设为 `sp-out`，下载 `sp.py`。初始距离 `distance_1_2_A` 应约为 **2.545584 Å**，可与结构生成脚本打印的距离核对。
-- **结构弛豫**选择 BFGS、固定晶胞、受力阈值 `0.02` eV/Å、最大步数 `500`、单步最大位移 `0.2` Å。输出目录设为 `relax-out`，下载 `relax.py`。收敛时生成 `CONTCAR`，到达步数上限仍未收敛时生成 `CONTCAR.unconverged`。
+- **结构弛豫**选择 BFGS、固定晶胞、受力阈值 `0.02` eV/Å、最大步数 `500`、单步最大位移 `0.2` Å。输出目录设为 `relax-out`，下载 `relax.py`。收敛时生成 `structures/CONTCAR`，到达步数上限仍未收敛时生成 `structures/CONTCAR.unconverged`。
 
 ### 4. 导出分子动力学脚本
 
-选择「分子动力学」，保留 `POSCAR` 作为起点。也可以改填已收敛的 `relax-out/CONTCAR`。没有 GPU 时选择 CPU。
+选择「分子动力学」，保留 `POSCAR` 作为起点。也可以改填已收敛的 `relax-out/structures/CONTCAR`。没有 GPU 时选择 CPU。
 
 | 字段 | 示例值 |
 | --- | --- |
@@ -122,7 +140,7 @@ python examples/copper/make_structure.py
 | 跟踪原子、参数与摘要 | 填 `1`，勾选「参数与摘要」 |
 | 输出目录 | `md-out` |
 
-下载 `md.py`。脚本在 `atoms.csv` 中记录第 1 个原子的坐标、位移和原始力。按上述设置完成模拟后，含初态和末态的 `md.traj` 应有 401 帧，`steps.csv` 应有 2,001 条数据记录。修改 `seed_label` 即可改变随机种子，`initial` 为 `None` 时随机赋速沿用目标温度。
+下载 `md.py`。脚本在 `md-out/tables/atoms.csv` 中记录第 1 个原子的坐标、位移和原始力。按上述设置完成模拟后，`md-out/trajectories/md/` 下的三种轨迹各有 401 帧，`md-out/tables/steps.csv` 有 2,001 条数据记录，均包含初态和末态。修改 `seed_label` 即可改变随机种子，`initial` 为 `None` 时随机赋速沿用目标温度。
 
 ![英文深色界面，设置 300 K、2 ps 的 NVT 模拟和轨迹保存间隔](docs/images/copper-md-en.png)
 
@@ -160,7 +178,7 @@ python md.py
 
 ## 续算与排查
 
-- **续算**时勾选「从检查点续算」，输入 `md-out/checkpoint.json`，保持原模型、Head、精度和设备。若已完成 2 ps，想延长至 3 ps，累计目标填 `3` ps。输出目录仍填 `md-out`，新结果写入 `md-out/resume-2000/`。MTK 续算请沿用相同的 ASE 版本和计算环境。
+- **续算**时勾选「从检查点续算」，输入 `md-out/checkpoints/checkpoint.json`。旧版任务可直接填写原检查点路径。保持原模型、Head、精度和设备。若已完成 2 ps，想延长至 3 ps，累计目标填 `3` ps。输出目录仍填 `md-out`，新结果写入 `md-out/resume-2000/`。MTK 续算请沿用相同的 ASE 版本和计算环境。
 - **模型加载失败**时检查路径是否相对于脚本目录，Head 是否与权重一致。预览就绪表示表单通过检查，文件可读性和模型兼容性在运行时验证。
 - **固定层数量不符**时检查实际运行文件的 Selective Dynamics 标记。确认结构副本与运行路径指向的文件一致。
 - **重复计算**时使用新的输出目录，保留已有结果。若浏览器无法访问剪贴板，使用下载按钮。

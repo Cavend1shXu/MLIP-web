@@ -44,8 +44,8 @@ const fieldNotes = {
     "8"
   ],
   output: [
-    "计算结果的保存目录。相对路径以脚本所在目录为基准。每次实验使用独立目录，便于保留旧结果。",
-    "Save results relative to the script directory or use an absolute path. Use a separate folder per experiment to preserve earlier outputs.",
+    "填写结果根目录。相对路径以脚本所在目录为基准。脚本按用途创建结构、表格、轨迹、日志和检查点等子目录。每次计算请用独立目录。",
+    "Choose the result root relative to the script or use an absolute path. The script creates subfolders for structures, tables, trajectories, logs and checkpoints as needed. Use a separate root per run.",
     "./results/test-01"
   ],
   comments: ["勾选后在脚本开头增加单位和任务说明。取消后保留简短标题。", "Enable units and task notes in the script header. Clear for a shorter header."],
@@ -67,9 +67,12 @@ const fieldNotes = {
   },
   per_atom: ["在总势能之外输出总势能除以原子数，单位 eV/原子。适合比较相同组成的不同尺寸体系。", "Add total potential energy divided by atom count in eV/atom. Useful for different system sizes with the same composition."],
   raw_max: ["额外报告全体原子中最大的原始合力及编号，包含固定层。", "Add the largest raw force magnitude and its atom ID, including fixed layers."],
-  csv: ["将所选原子的力分量和合力写入表格，便于后续统计。关闭时在终端打印。", "Write force components and magnitudes for selected atoms to a table. Clear to print them to the console."],
+  csv: ["将所选原子的力分量和合力写入 tables/forces.csv。关闭时在终端打印。", "Write force components and magnitudes to tables/forces.csv. Clear to print them to the console."],
   summary: ["保存能量、最大受力及所选距离或应力，便于批量汇总。", "Save energy, peak forces and selected distances or stress for batch analysis."],
-  extxyz: ["额外保存扩展 XYZ，便于用 ASE 读取结构和计算结果。", "Save extended XYZ for reading geometry and results with ASE."],
+  extxyz: ["在 structures/ 中额外保存单帧扩展 XYZ，包含结构和计算结果。", "Save a single extended XYZ snapshot with geometry and results under structures/."],
+  save_traj: ["保存 ASE 二进制轨迹，便于读取约束和计算结果。", "Save the ASE binary trajectory with constraints and calculator results."],
+  save_xyz: ["保存可用 OVITO 打开的多帧扩展 XYZ，包含原子坐标、晶胞、周期边界和步号。", "Save a multi-frame extended XYZ for OVITO with positions, cell, periodicity and step numbers."],
+  save_xdatcar: ["以分数坐标保存 VASP 轨迹，可用 OVITO 打开。缺少完整三维周期晶胞时自动跳过。", "Save a VASP trajectory in fractional coordinates for OVITO. Skipped without a fully periodic 3D cell."],
   method: {
     BFGS: ["通用选择，适合中小体系和接近平衡的结构。利用历史信息估计曲率。", "General choice for small to medium systems near equilibrium. Estimates curvature from past steps."],
     FIRE: ["适合初始受力较大或离平衡较远的结构。通过调整优化步长逐步消除大力。", "Useful for large initial forces or geometries far from equilibrium. Adjusts its step during optimization."],
@@ -94,7 +97,7 @@ const fieldNotes = {
   memory: ["L-BFGS 保留的历史更新次数，填正整数。较小值可降低大体系的内存占用。", "Number of L-BFGS history updates to retain. Use a positive integer. Smaller values reduce memory usage.", "100"],
   restart: ["保存优化器内部状态，便于配合同一步结构重新启动。需保持优化器和晶胞模式一致。", "Save optimizer state for use with the matching geometry. Keep the optimizer and cell mode consistent."],
   resume: ["从已有 MD 检查点恢复坐标、速度、随机状态和积分器。填写累计目标，保持模型、Head、设备和精度一致。", "Restore geometry, velocities, RNG and integrator from a checkpoint. Enter the cumulative target and match the original weights, head, device and precision."],
-  checkpoint: ["填写完整检查点的路径。可以选择上一个有效检查点。相对路径以脚本目录为准。", "Enter a complete checkpoint or the previous valid copy. Paths are relative to the script.", "run-01/checkpoint.json"],
+  checkpoint: ["填写完整检查点的路径。可以选择上一个有效检查点。相对路径以脚本目录为准。", "Enter a complete checkpoint or the previous valid copy. Paths are relative to the script.", "md-out/checkpoints/checkpoint.json"],
   ensemble: {
     NVT: ["固定晶胞，Langevin 控温。适合指定温度下的表面扩散或含固定层的体系。", "Fixed cell with Langevin temperature control. Useful for surface diffusion or fixed layers at a target temperature."],
     NVE: ["固定晶胞，无恒温器。适合从已平衡结构出发，检查总能量漂移。", "Fixed cell without a thermostat. Start from an equilibrated state to check total energy drift."],
@@ -172,12 +175,12 @@ function notesFor(key) {
     return [t(zh, en) + " " + purpose[task], sample];
   }
   if (key === "summary" && task === "md") {
-    return [t("保存模拟配置、总步数与累计时间，便于核对计算条件。", "Save settings, step count and elapsed simulation time for reproducibility."), "settings.json  /  summary.json"];
+    return [t("在 metadata/ 保存模拟配置、总步数与累计时间，便于核对计算条件。", "Save settings, step count and elapsed simulation time under metadata/."), "settings.json  /  summary.json"];
   }
   if (key === "save_every") {
     return task === "md"
-      ? [t("每隔多少积分步保存一次全原子结构。间隔大可减少磁盘占用，末步也会保存。", "Steps between full snapshots. Larger intervals save disk space. The last step is always saved."), "5 × 1 fs = 5 fs"]
-      : [t("每隔多少轮优化保存一次结构。填正整数，初态和末态均保存。", "Positive interval in optimization steps. Initial and final geometries are saved."), "1"];
+      ? [t("所有选中的格式共用同一保存间隔，单位为积分步。末步也会保存。", "All selected formats share the same interval in integration steps. The last step is always saved."), "5 × 1 fs = 5 fs"]
+      : [t("所有选中的格式共用同一保存间隔，单位为优化步。初态和末态均保存。", "All selected formats share the same interval in optimization steps. Initial and final geometries are saved."), "1"];
   }
   if (key === "pressure") {
     return [task === "md"

@@ -5,11 +5,12 @@ let theme = localStorage.theme || "light";
 const t = (zh, en) => lang === "zh" ? zh : en;
 const tasks = {sp: ["单点能", "Single point"], relax: ["结构弛豫", "Relaxation"], md: ["分子动力学", "Molecular dynamics"]};
 const sharedDefaults = {structure: "POSCAR", format: "auto", frame: "last", device: "cpu", dtype: "float32", output: ".", comments: true};
+const trajectoryDefaults = {save_traj: true, save_xyz: true, save_xdatcar: true};
 let shared = {...sharedDefaults};
 const defaults = {
   sp: {forces: "both", csv: true, stress: "off", distance: "mic"},
-  relax: {method: "BFGS", cell: "fixed", fmax: "0.02", maxstep: "0.2", steps: "500", plane: "xy", pressure: "0", save_every: "1"},
-  md: {ensemble: "NVT", dt: "1", length_unit: "ps", velocity: "thermal", friction: "0.01", pressure: "0", tdamp: "100", pdamp: "1000", log_every: "1", save_every: "5", track_every: "1", checkpoint_every: "1000", reference_mode: "indices"},
+  relax: {...trajectoryDefaults, method: "BFGS", cell: "fixed", fmax: "0.02", maxstep: "0.2", steps: "500", plane: "xy", pressure: "0", save_every: "1"},
+  md: {...trajectoryDefaults, ensemble: "NVT", dt: "1", length_unit: "ps", velocity: "thermal", friction: "0.01", pressure: "0", tdamp: "100", pdamp: "1000", log_every: "1", save_every: "5", track_every: "1", checkpoint_every: "1000", reference_mode: "indices"},
   slurm: {cpus: "2", gpu_mode: "gpus", mem_mode: "node", log: "%x-%j.log", env_mode: "default", launch: "python", OMP: "1", MKL: "1", OPENBLAS: "1"}
 };
 let task = "sp", tab = "python", view = "parameters", result = {}, inspected = null;
@@ -170,6 +171,14 @@ function singlePoint() {
   check(extra,"summary","summary.json");
   check(extra,"extxyz","sp.extxyz");
 }
+function trajectoryOptions(grid) {
+  note(grid, t("轨迹文件", "Trajectories") + " · trajectories/" + task + "/");
+  const formats = element("div", "", "checklist");
+  grid.append(formats);
+  check(formats, "save_traj", "ASE .traj");
+  check(formats, "save_xyz", "OVITO .xyz");
+  check(formats, "save_xdatcar", "XDATCAR");
+}
 function relaxation() {
   const g = group(t("优化参数","Optimization"));
   select(g,"method",t("优化器","Optimizer"),{BFGS:"BFGS",FIRE:"FIRE",LBFGS:"L-BFGS"},true);
@@ -192,6 +201,7 @@ function relaxation() {
   if (values.method === "FIRE") num(extra,"fire_dt",t("初始步长","Initial step"),"0.1");
   if (values.method === "LBFGS") num(extra,"memory",t("历史长度","History length"),"100");
   num(extra,"save_every",t("轨迹间隔 · 步","Trajectory interval"));
+  trajectoryOptions(extra);
   wide(extra,"track",t("跟踪原子 · 编号或元素","Track atoms · IDs or element"),"1 / Cu");
   check(extra,"restart",t("优化器重启文件","Optimizer restart"));
   check(extra,"extxyz","relax.extxyz");
@@ -211,6 +221,7 @@ function dynamics() {
   g.append(length);
   if (values.resume) {
     note(g,t("填写累计目标，运行时从检查点恢复原参数与积分器状态。","Enter the cumulative target. The script restores parameters and integrator state."));
+    trajectoryOptions(g);
     return;
   }
   if (mode === "NPT") {
@@ -232,6 +243,7 @@ function dynamics() {
   num(out,"checkpoint_every",t("检查点 · 步","Checkpoint interval"));
   num(out,"track_every",t("跟踪间隔 · 步","Tracking interval"));
   $("track_every").disabled = !values.track;
+  trajectoryOptions(out);
   wide(out,"track",t("跟踪原子 · 编号或元素","Track atoms · IDs or element"),"1 / Cu");
   check(out,"height",t("记录参考高度","Record height"),true);
   if (values.height) {
@@ -294,7 +306,7 @@ function draw() {
   form.replaceChildren();
   const common = group(t("结构与模型","Structure and model"));
   if (task === "md") check(common,"resume",t("从检查点续算","Resume checkpoint"),true);
-  if (values.resume) wide(common,"checkpoint",t("检查点路径","Checkpoint path"),"checkpoint.json");
+  if (values.resume) wide(common,"checkpoint",t("检查点路径","Checkpoint path"),"md-out/checkpoints/checkpoint.json");
   else structure(common);
   wide(common,"model",t("模型权重路径","Model weights"),"models/mace.model");
   field(common,"head",t("模型头","Head"),{placeholder:t("可选","Optional")});
