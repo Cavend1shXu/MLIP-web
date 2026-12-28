@@ -165,6 +165,10 @@ const fieldNotes = {
 };
 
 function notesFor(key) {
+  if (standalone && key === "structure") {
+    return [t("填写计算环境中的结构路径。相对路径从导出的 Python 脚本目录算起。需要核对结构时请使用 Python 版。",
+      "Enter the structure path on the execution host. Relative paths start at the exported script. Use the Python edition to inspect a file."), "POSCAR  /  ../inputs/slab.vasp"];
+  }
   if (key === "track") {
     const purpose = {
       sp: t("留空输出全部原子的力。", "Leave blank to report forces for all atoms."),

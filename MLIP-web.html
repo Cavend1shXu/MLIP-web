@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MLIP-web</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<style>
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  --page: #f4f6f8; --card: #fff; --ink: #1b2d3a; --muted: #596e7c;
+  --line: #dce3e8; --field: #fff; --accent: #006c69; --tint: #e5f4f1;
+  --error: #b3341d; --string: #9b4b0e; --number: #6750ad; --code: #fbfcfd;
+  --comment: #607777; --keyword: #125d95;
+  font: 14px/1.5 Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page: #10171e; --card: #18222c; --ink: #e0e8ee; --muted: #a4b5c2;
+  --line: #344450; --field: #141e27; --accent: #67d8c5; --tint: #1d3c3a;
+  --error: #ff9b88; --string: #f0b475; --number: #c5acf9; --code: #121c25;
+  --comment: #93afa9; --keyword: #80bcff;
+}
+body { margin: 0; color: var(--ink); background: var(--page) }
+button,input,select { font: inherit; color: inherit }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--card); padding: 7px 12px; border-radius: 7px; font-weight: 550; white-space: nowrap }
+button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent) }
+button:disabled { opacity: .45; cursor: default }
+button.primary { background: var(--accent); color: var(--card); border-color: var(--accent) }
+button.primary:hover:not(:disabled) { color: var(--card); filter: brightness(.93) }
+header, .brand, nav, .preferences, .toolbar, .actions, .section-title, .status, #tabs, #mobile {
+  display: flex; align-items: center; gap: 8px
+}
+header { height: 68px; background: var(--card); padding: 0 3.3vw; border-bottom: 1px solid var(--line); justify-content: space-between }
+.brand { font-weight: 750; font-size: 20px; letter-spacing: -.65px; gap: 12px }
+.mark { width: 29px; height: 29px; position: relative; transform: rotate(-18deg) }
+.mark i { position: absolute; width: 11px; height: 11px; background: var(--accent); border-radius: 50%; top: 0; left: 9px }
+.mark i:nth-child(2) { left: 1px; top: 15px; opacity: .66 }
+.mark i:nth-child(3) { left: 17px; top: 15px; opacity: .88 }
+nav { background: var(--page); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 3px }
+nav button, #tabs button, #mobile button, #reset { border: none; background: transparent; color: var(--muted) }
+nav button { padding: 7px 20px }
+button[aria-pressed=true] { color: var(--accent); background: var(--tint) }
+nav button[aria-pressed=true] { background: var(--card); box-shadow: 0 1px 3px #0001 }
+.preferences button { min-width: 42px; font-size: 13px }
+main { display: grid; grid-template-columns: minmax(360px, 41fr) minmax(0,59fr); gap: 20px; margin: 22px auto; width: min(94%, 1510px); align-items: start }
+section { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden }
+.parameters { padding: 20px 23px 24px }
+.section-title, .toolbar, .status { justify-content: space-between }
+h1 { font-size: 19px; margin: 0; letter-spacing: -.3px }
+#reset { font-size: 13px; padding: 4px }
+h2, summary { font-size: 14px; font-weight: 650; margin: 0 0 14px }
+.group, details { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line) }
+summary { cursor: pointer; margin-bottom: 0 }
+details[open] summary { margin-bottom: 15px }
+.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 14px }
+.wide, .note, .checklist { grid-column: 1/-1 }
+label { display: block; font-size: 13px; color: var(--muted); font-weight: 500 }
+.field-caption { display: flex; align-items: center; gap: 5px; min-height: 21px }
+.field-caption label { overflow-wrap: anywhere }
+.help-button {
+  display: inline-grid; place-items: center; flex: 0 0 18px; height: 18px;
+  border-radius: 50%; padding: 0; font: 600 12px/1 "Segoe UI", sans-serif;
+  color: var(--muted); background: var(--page); border-color: var(--line)
+}
+.help-button[aria-expanded=true] { color: var(--accent); background: var(--tint); border-color: var(--accent) }
+#field-help {
+  position: fixed; z-index: 10; width: min(350px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  padding: 15px 17px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--card); color: var(--ink); box-shadow: 0 8px 30px #061b3233;
+  font-size: 13px; line-height: 1.65; overflow-wrap: anywhere
+}
+#field-help strong { color: var(--accent); font-size: 14px }
+#field-help p { margin: 7px 0 0 }
+#field-help b { font-weight: 650; margin-inline-end: 7px }
+#field-help .example { background: var(--page); border-radius: 5px; padding: 6px 9px; color: var(--muted) }
+#field-help code { font: 13px/1.6 Consolas, monospace; color: var(--ink) }
+input:not([type=checkbox]), select { display: block; margin-top: 5px; width: 100%; background: var(--field); font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; min-height: 37px; padding: 7px 10px }
+input[type=checkbox] { margin: 0 7px 0 0; accent-color: var(--accent); vertical-align: middle; width: 15px; height: 15px }
+input:focus, select:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--error) }
+.note, .hint, .error { font-size: 12px; color: var(--muted); margin: 0; overflow-wrap: anywhere }
+.error, .bad { color: var(--error) }
+.checklist { display: flex; gap: 10px 17px; flex-wrap: wrap }
+#inspect { color: var(--accent); padding: 0; font-size: 12px; border: 0; float: right }
+#inspection { background: var(--page); padding: 12px; border-radius: 6px; white-space: pre-wrap }
+#inspection:empty, [hidden] { display: none !important }
+.preview { position: sticky; top: 16px; height: calc(100dvh - 112px); min-height: 380px; display: flex; flex-direction: column }
+.toolbar { padding: 13px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+#tabs button { font: 600 14px/1.5 Consolas, monospace; padding: 7px 12px }
+.status { padding: 10px 20px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line) }
+.ready { color: var(--accent) }
+pre { margin: 0; flex: 1; overflow: auto; padding: 16px 0 30px; font: 13px/1.75 "Cascadia Code",Consolas,monospace; background: var(--code); tab-size: 4; counter-reset: line }
+pre .line { display: block; padding-right: 22px; width: max-content; min-width: 100%; min-height: 1.75em }
+pre .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 38px; text-align: right; margin-right: 18px; color: var(--muted); opacity: .7; user-select: none }
+pre .line:hover { background: var(--tint) }
+pre .string { color: var(--string) }
+pre .number { color: var(--number) }
+pre .keyword { color: var(--keyword); font-weight: 600 }
+pre .comment { color: var(--comment) }
+pre.empty { padding: 26px; white-space: pre-wrap; color: var(--muted); font: inherit }
+#mobile { display: none }
+@media (max-width: 1000px) {
+  main { width: 96%; gap: 12px }
+  .parameters { padding: 18px }
+  .toolbar { padding: 10px }
+  nav button { padding: 7px 13px }
+}
+@media (max-width: 820px) {
+  .help-button { flex-basis: 23px; height: 23px; font-size: 14px }
+  header { flex-wrap: wrap; height: auto; padding: 14px 4%; gap: 14px }
+  nav { order: 3; width: 100% }
+  nav button { flex: 1; padding: 7px 4px; font-size: 13px }
+  main { display: block; width: 94%; margin: 14px auto }
+  #mobile { display: flex; margin-bottom: 10px }
+  #mobile button { flex: 1 }
+  main[data-view=parameters] .preview, main[data-view=preview] .parameters { display: none }
+  .preview { height: calc(100dvh - 215px); position: static }
+  .toolbar { justify-content: space-between }
+  .actions button, #tabs button { padding: 7px 9px; font-size: 13px }
+  .status { padding: 9px 12px }
+  pre { font-size: 12px }
+}
+@media (max-width: 420px) {
+  .grid { gap: 12px 9px }
+  .parameters { padding: 14px }
+  .actions { flex: 1 }
+  .actions button { flex: 1 }
+}
+
+.brand { display: grid; grid-template-columns: auto 1fr; gap: 0 10px }
+.brand .mark { grid-row: 1 / 3 }
+#python-guide {
+  background: transparent; color: var(--accent); font-size: 12px; letter-spacing: normal;
+  text-align: left; padding: 0; border: 0; font-weight: 500
+}
+#python-guide:hover { text-decoration: underline }
+#python-setup {
+  width: min(450px, 92vw); border: 1px solid var(--line); border-radius: 12px;
+  padding: 22px; background: var(--card); color: var(--ink)
+}
+#python-setup::backdrop { background: #10171e80 }
+#python-setup code {
+  display: block; padding: 12px; border-radius: 6px; white-space: pre-wrap;
+  background: var(--page); overflow-wrap: anywhere; font: 13px/1.6 Consolas, monospace
+}
+#python-setup button { display: block; margin-left: auto }
+@media (max-width: 360px) {
+  header { gap: 8px }
+  .brand { gap: 0 6px }
+  #python-guide { font-size: 11px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>MLIP-web</div>
+  <nav id="tasks" aria-label="Tasks"></nav>
+  <div class="preferences">
+    <button id="language" type="button">EN</button>
+    <button id="theme" type="button"></button>
+  </div>
+</header>
+<main>
+  <div id="mobile"></div>
+  <section class="parameters">
+    <div class="section-title"><h1 id="title"></h1><button id="reset"></button></div>
+    <form id="form" autocomplete="off"></form>
+  </section>
+  <section class="preview">
+    <div class="toolbar">
+      <div id="tabs"></div>
+      <div class="actions"><button id="copy"></button><button id="download" class="primary"></button></div>
+    </div>
+    <div class="status"><span id="status" role="status"></span><span id="lines"></span></div>
+    <pre id="code" tabindex="0"></pre>
+  </section>
+</main>
+<aside id="field-help" role="tooltip" hidden></aside>
+<script>
+const offlineData = {"scripts":{"sp":{"body":"from pathlib import Path\nimport json\nimport numpy as np\nfrom ase import units\nfrom ase.io import read, write\nfrom ase.constraints import FixAtoms\nfrom mace.calculators import MACECalculator\n\nROOT = Path(__file__).resolve().parent\nOUT = ROOT / C[\"output\"]\nOUT.mkdir(parents=True, exist_ok=True)\n\n\ndef result_file(category, name):\n    folder = OUT / category\n    folder.mkdir(parents=True, exist_ok=True)\n    return folder / name\n\n\ndef load():\n    frame = C[\"frame\"]\n    index = -1 if frame == \"last\" else 0 if frame == \"first\" else frame - 1\n    fmt = C[\"format\"]\n    path = ROOT / C[\"structure\"]\n    if fmt == \"auto\" and path.name.lower().startswith((\"poscar\", \"contcar\")):\n        fmt = \"vasp\"\n    if fmt == \"vasp\" or (fmt == \"auto\" and path.suffix.lower() == \".vasp\"):\n        lines = path.read_text(encoding=\"utf-8-sig\").splitlines()\n        for j in (6, 7):\n            if j \u003c len(lines) and lines[j].strip().lower().startswith(\"s\"):\n                counts = lines[j-1].split(\"!\")[0].split()\n                size = sum(map(int, counts))\n                rows = lines[j+2:j+2+size]\n                if len(rows) != size or any(len(row.split()) \u003c 6 or\n                        not set(row.split()[3:6]) \u003c= {\"T\", \"F\"} for row in rows):\n                    raise ValueError(\"Invalid Selective Dynamics flags\")\n                break\n    atoms = read(path, format=None if fmt == \"auto\" else fmt, index=index)\n    fixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}\n    if C[\"fixed\"] is not None and len(fixed) != C[\"fixed\"]:\n        raise ValueError(f\"Expected {C['fixed']} fixed atoms, got {len(fixed)}\")\n    print(f\"Atoms: {len(atoms)}, fully fixed: {len(fixed)}, PBC: {atoms.pbc}\")\n    return atoms\n\n\ndef attach(atoms):\n    model = ROOT / C[\"model\"]\n    if not model.is_file():\n        raise FileNotFoundError(model)\n    calc = MACECalculator(model_paths=str(model), device=C[\"device\"],\n                          default_dtype=C[\"dtype\"], head=C[\"head\"])\n    if not C[\"head\"] and len(getattr(calc, \"available_heads\", [])) > 1:\n        raise ValueError(\"Select a model head: \" + str(calc.available_heads))\n    if C[\"head\"] and getattr(calc, \"head\", None) != C[\"head\"]:\n        raise ValueError(\"Model head mismatch\")\n    atoms.calc = calc\n\n\ndef indices(atoms, selection):\n    if isinstance(selection, str):\n        selected = [i for i, a in enumerate(atoms) if a.symbol == selection]\n    else:\n        selected = [i - 1 for i in selection or []]\n    if selection and (not selected or max(selected) >= len(atoms)):\n        raise ValueError(f\"Invalid atom selection: {selection}\")\n    return selected\n\n\ndef save_structure(atoms, name=\"CONTCAR\"):\n    if atoms.cell.rank == 3 and atoms.pbc.all():\n        write(result_file(\"structures\", name), atoms, format=\"vasp\", direct=True)\n    else:\n        write(result_file(\"structures\", name + \".extxyz\"), atoms, format=\"extxyz\")\n\nimport csv\n\natoms = load()\nattach(atoms)\nenergy = float(atoms.get_potential_energy())\nraw = atoms.get_forces(apply_constraint=False)\nconstrained = atoms.get_forces()\nif not np.isfinite(energy) or not np.isfinite(raw).all():\n    raise ValueError(\"Non-finite energy or forces\")\nfixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}\nmobile = [i for i in range(len(atoms)) if i not in fixed]\nresult = {\"energy_eV\": energy}\nif C[\"per_atom\"]:\n    result[\"energy_per_atom_eV\"] = energy / len(atoms)\nfor key, values, subset in [(\"mobile\", constrained, mobile), (\"raw\", raw, range(len(atoms)))]:\n    if subset and (key == \"mobile\" or C[\"raw_max\"]):\n        magnitudes = np.linalg.norm(values, axis=1)\n        i = max(subset, key=magnitudes.__getitem__)\n        result[key + \"_max_eV_A\"] = float(magnitudes[i])\n        result[key + \"_atom\"] = i + 1\nif C[\"stress\"] != \"off\":\n    stress = atoms.get_stress()\n    result[\"stress_\" + C[\"stress\"]] = (stress / (units.GPa if C[\"stress\"] == \"GPa\" else 1)).tolist()\nfor pair in C[\"pairs\"]:\n    i, j = indices(atoms, pair)\n    result[f\"distance_{i+1}_{j+1}_A\"] = atoms.get_distance(i, j, mic=C[\"minimum_image\"])\nprint(json.dumps(result, indent=2))\nselected = indices(atoms, C[\"track\"])\ngroups = [(name, forces) for name, forces in [(\"raw\", raw), (\"constrained\", constrained)]\n          if C[\"forces\"] in (\"both\", name)]\nheader = [\"atom\", \"element\"] + [f\"{name}_{axis}_eV_A\" for name, _ in groups\n                                 for axis in (\"Fx\", \"Fy\", \"Fz\", \"norm\")]\nrows = []\nfor i in selected or range(len(atoms)):\n    row = [i + 1, atoms[i].symbol]\n    for _, forces in groups:\n        row.extend([*forces[i], np.linalg.norm(forces[i])])\n    rows.append(row)\n    if selected or not C[\"csv\"]:\n        print(*row)\nif C[\"csv\"]:\n    with result_file(\"tables\", \"forces.csv\").open(\"w\", newline=\"\") as file:\n        writer = csv.writer(file)\n        writer.writerow(header)\n        writer.writerows(rows)\nif C[\"summary\"]:\n    result_file(\"metadata\", \"summary.json\").write_text(json.dumps(result, indent=2), encoding=\"utf-8\")\nif C[\"extxyz\"]:\n    write(result_file(\"structures\", \"sp.extxyz\"), atoms)\n","zh":{"header":"# 单点能 | ASE + MACE\n# 路径相对于脚本目录。原子编号从 1 开始，力的单位为 eV/Å。\n# 时间单位 fs，温度 K，压力 GPa，能量 eV。\n# 原始力保留固定原子的受力。约束后力用于最大可动力统计。\n# 最小镜像距离只沿周期方向折回。应力按 xx yy zz yz xz xy 输出。\n","notes":{"model":"MACE 权重文件，绝对路径或相对脚本目录，如 'models/mace.model'。","head":"单头填 None，多头填实际名称，如 'omat_pbe'。续算沿用原值。","device":"'cpu' 适合小体系，'cuda' 使用首张可见 GPU，适合长轨迹。","dtype":"'float32' 节省显存，'float64' 用于精度敏感的能量差或能量漂移检查。","output":"结果根目录，'.' 为脚本目录。按用途自动建子目录，如 tables、structures、trajectories、logs、checkpoints、metadata。","save_traj":"True 保存 ASE 二进制轨迹，保留约束和计算信息。False 关闭。路径为 trajectories/任务名/任务名.traj。","save_xyz":"True 保存扩展 XYZ 多帧轨迹，含坐标（Å）、晶胞、周期边界和步号，适合 OVITO。False 关闭。","save_xdatcar":"True 保存 XDATCAR 分数坐标轨迹，适合 OVITO 和 VASP 后处理。仅完整三维周期晶胞可用。False 关闭。","structure":"输入结构路径，如 'POSCAR'、'CONTCAR' 或 'slab.cif'。相对路径从脚本目录算起。","format":"'auto' 自动识别，'vasp' 读取固定标记，'cif' 晶体，'xyz' 普通坐标，'extxyz' 含晶胞或属性。","frame":"'last' 末帧，'first' 首帧，或从 1 开始的帧号。单帧结构用 1。","fixed":"完全固定原子数校验，None 跳过，0 要求无完全固定原子，8 核对固定层。部分固定另计。","track":"None 不指定，'Cu' 选择该元素全部原子，[1, 2] 按文件顺序从 1 编号。 None 输出全部原子。","forces":"'both' 同时输出，'raw' 原始力用于 DFT 对照，'constrained' 约束后力用于检查可动原子。单位 eV/Å。","per_atom":"True 另报平均势能 eV/原子，便于比较同组成体系。False 只报总势能 eV。","raw_max":"True 另报全部原子的最大原始合力及编号，单位 eV/Å。False 只报可动原子最大力。","csv":"True 将受力写入 tables/forces.csv，False 在终端打印。","summary":"True 输出 metadata/summary.json，便于批量汇总。False 关闭。","extxyz":"True 在 structures/ 额外保存单帧扩展 XYZ，包含计算结果。False 关闭。","pairs":"原子对列表，[] 关闭测距，[[1, 2], [1, 3]] 输出两组距离。编号从 1 开始，单位 Å。","minimum_image":"True 按周期边界取最近镜像，适合跨胞近邻。False 使用直接笛卡尔距离。","stress":"'off' 关闭，'GPa' 宏观应力，'eV/A3' 使用 eV/Å³。需有效晶胞和支持应力的模型。","method":"'BFGS' 常规优化，'FIRE' 适合初始受力大，'LBFGS' 适合大体系。切换时将 detail 设为 None。","fmax":"收敛阈值，正数，单位 eV/Å。初筛可用 0.05，精修可用 0.01。变胞时还检查晶胞自由度。","maxstep":"单步位移上限，单位 Å。常用 0.2，振荡时可减至 0.1。","steps":"优化步数上限，正整数，如 500。到达上限仍未收敛时标记末态。","cell":"'fixed' 固定晶胞用于表面，'full' 全变胞用于块体，'plane' 面内或 'custom' 自定义需配合 mask。","mask":"固定或全变胞填 None。面内或自定义按 xx yy zz yz xz xy 填六个布尔值，True 放开。XY 面用 [True, True, False, False, False, True]。","pressure":"外压，单位 GPa。0 为零外压，正值表示压缩。仅用于变胞优化或 NPT。","save_every":"三个轨迹格式共用的保存间隔，单位为步。弛豫常用 1，MD 常用 5。末步总是保存。","restart":"True 保存 checkpoints/optimizer.restart，配合同一步结构用于重启。False 关闭。","detail":"None 使用 ASE 默认值。BFGS 填初始曲率 70 eV/Å²，FIRE 填初始步长 0.1（ASE 单位），LBFGS 填历史长度 100 步。","resume":"None 从结构开始，或填检查点路径如 'md-out/checkpoints/checkpoint.json'。续算恢复原参数与积分器状态。","length":"累计目标，按 length_unit 填总时长或总步数。续算从第 2000 步到第 3000 步填 3000。","length_unit":"'ps' 按物理时长，'steps' 按整数步数。1 fs 步长下 10 ps 对应 10000 步。","ensemble":"'NVE' 检查能量漂移，'NVT' 固定晶胞控温，'NPT' 用 MTK 控温控压，仅适用于无约束三维周期块体。","dt":"积分步长，单位 fs。常用 1，轻元素或高温时可试 0.5 并检查能量漂移。","temperature":"NVT/NPT 目标温度，单位 K，填正数，如 300 或 1000。NVE 不控温。","velocity":"'thermal' 按初温随机赋速，'input' 读取结构文件中的速度或动量。","initial":"随机赋速温度，单位 K。None 沿用目标温度，NVE 随机赋速时明确填正数。","friction":"NVT Langevin 摩擦系数，单位 fs⁻¹。常用 0.001–0.1，0.01 对应 100 fs 阻尼时间。","tdamp":"NPT 恒温时间，以积分步数计。常用 100，步长为 1 fs 时对应 100 fs。","pdamp":"NPT 恒压时间，以积分步数计。常用 1000，步长为 1 fs 时对应 1 ps。","log_every":"温度和能量记录间隔，正整数步。1 表示每步记录，便于检查能量漂移。","track_every":"指定原子位置、位移和受力记录间隔，正整数步。仅在 track 选定原子时生效。","checkpoint_every":"完整检查点间隔，正整数步，如 1000。减小间隔可减少中断后的重算量。","save_init":"True 在 initial_state/ 保存初速度和初始化后的随机状态，用于对照实验。False 关闭。","reference":"None 关闭高度，[1, 2, 3] 指定参考原子，['Cu', 4] 选初始最高的 4 个 Cu。按逐帧平均 Z 计算相对高度 Å。","seed_label":"随机种子，填数字字符串 '42' 或文本 'demo-01'。初速度和 Langevin 热浴共用随机数流。"}},"en":{"header":"# Single point | ASE + MACE\n# Paths are relative to this script. Atom IDs start at 1. Forces use eV/Å.\n# Time: fs, temperature: K, pressure: GPa, energy: eV.\n# Raw forces include fixed sites. Use constrained forces for the mobile maximum.\n# Minimum-image distances respect PBC. Stress order: xx yy zz yz xz xy.\n","notes":{"model":"MACE weights. Absolute path or relative to this script, e.g. 'models/mace.model'.","head":"None for single-head weights. For multi-head models use the exact name, e.g. 'omat_pbe'. Match on resume.","device":"'cpu' for small systems, 'cuda' for the first visible GPU and longer runs.","dtype":"'float32' saves memory. Use 'float64' for sensitive energy differences or drift checks.","output":"Result root. '.' means the script folder. Creates tables, structures, trajectories, logs, checkpoints and metadata as needed.","save_traj":"True saves the ASE trajectory with constraints and calculation data under trajectories/\u003ctask>/\u003ctask>.traj. False skips it.","save_xyz":"True saves extended XYZ with positions (Å), cell, PBC and step for OVITO. False skips it.","save_xdatcar":"True saves fractional coordinates in XDATCAR for OVITO and VASP tools. Requires a fully periodic 3D cell. False skips it.","structure":"Input path, e.g. 'POSCAR', 'CONTCAR' or 'slab.cif'. Relative paths start at the script folder.","format":"'auto' detects format, 'vasp' reads constraints, 'cif' for crystals, 'xyz' for coordinates, 'extxyz' for cell or properties.","frame":"'last' for final, 'first' for initial, or a 1-based frame number. Use 1 for a single frame.","fixed":"Check fully fixed atoms. None skips the check, 0 requires none, 8 checks a fixed slab. Partial constraints are excluded.","track":"None for no selection, 'Cu' for all Cu atoms, [1, 2] for 1-based atom IDs in file order. None reports all atoms.","forces":"'both' for both sets, 'raw' for DFT comparison, 'constrained' for mobile sites. Units eV/Å.","per_atom":"True adds eV per atom for matching compositions. False reports total potential energy in eV only.","raw_max":"True adds the largest raw force in eV/Å and its ID. False keeps only the mobile maximum.","csv":"True writes tables/forces.csv. False prints forces to the console.","summary":"True writes metadata/summary.json for batch analysis. False disables it.","extxyz":"True saves a single extended XYZ snapshot with results under structures/. False disables it.","pairs":"Atom pairs. [] skips distances. [[1, 2], [1, 3]] measures two pairs in Å using 1-based IDs.","minimum_image":"True uses the nearest periodic image for neighbors. False uses direct Cartesian distances.","stress":"'off' disables stress, 'GPa' for bulk stress, 'eV/A3' for eV/Å³. Requires a cell and stress support.","method":"'BFGS' for routine runs, 'FIRE' for large initial forces, 'LBFGS' for large systems. Reset detail to None when switching.","fmax":"Positive convergence threshold in eV/Å. Try 0.05 for screening or 0.01 for refinement. Variable cells include cell degrees of freedom.","maxstep":"Maximum step in Å. Start at 0.2 and try 0.1 if the optimization oscillates.","steps":"Positive iteration limit, e.g. 500. The final structure is marked if convergence is not reached.","cell":"'fixed' for slabs, 'full' for bulk, 'plane' for in-plane strain or 'custom' with a mask.","mask":"None for fixed/full. For plane/custom use six booleans in xx yy zz yz xz xy order. True allows strain. XY uses [True, True, False, False, False, True].","pressure":"External pressure in GPa. Zero for no applied pressure, positive for compression. Used for variable cells or NPT.","save_every":"Shared trajectory interval in steps. Try 1 for relaxation or 5 for MD. Always saves the last step.","restart":"True saves checkpoints/optimizer.restart for the matching geometry. False disables it.","detail":"None for ASE defaults. BFGS uses initial curvature (70 eV/Å²), FIRE uses an initial step (0.1 ASE units), LBFGS uses history length (100 steps).","resume":"None starts from the structure. A path such as 'md-out/checkpoints/checkpoint.json' restores the saved settings and integrator.","length":"Cumulative target in length_unit. To continue from step 2000 to 3000, enter 3000.","length_unit":"'ps' for duration, 'steps' for an integer count. At 1 fs, 10 ps equals 10000 steps.","ensemble":"'NVE' to check energy drift, 'NVT' for fixed-cell temperature control, 'NPT' for unconstrained 3D bulk with MTK.","dt":"Time step in fs. Try 1, or 0.5 for light atoms or high temperatures. Check energy drift.","temperature":"NVT/NPT target in K. Use a positive value, e.g. 300 or 1000. NVE has no thermostat.","velocity":"'thermal' draws velocities at the initial temperature. 'input' reads velocities or momenta from the structure.","initial":"Temperature in K for thermal velocities. None uses the target. For thermal NVE enter a positive value.","friction":"NVT Langevin friction in fs⁻¹. Typical range 0.001–0.1. A value of 0.01 gives a 100 fs damping time.","tdamp":"NPT thermostat time in steps. A typical value of 100 equals 100 fs at a 1 fs time step.","pdamp":"NPT barostat time in steps. A typical value of 1000 equals 1 ps at a 1 fs time step.","log_every":"Temperature and energy interval in steps. Use 1 for every step to inspect energy drift.","track_every":"Steps between position, displacement and force records. Applies when track selects atoms.","checkpoint_every":"Positive checkpoint interval in steps, e.g. 1000. Shorter intervals reduce work lost on interruption.","save_init":"True saves initial velocities and RNG state in initial_state/ for paired runs. False disables this output.","reference":"None disables height. [1, 2, 3] selects IDs. ['Cu', 4] selects the initial top four Cu. Height in Å uses their current mean Z.","seed_label":"Random seed as a numeric string '42' or text 'demo-01'. Initial velocities and Langevin share the RNG stream."}}},"relax":{"body":"from pathlib import Path\nimport json\nimport numpy as np\nfrom ase import units\nfrom ase.io import read, write\nfrom ase.constraints import FixAtoms\nfrom mace.calculators import MACECalculator\n\nROOT = Path(__file__).resolve().parent\nOUT = ROOT / C[\"output\"]\nOUT.mkdir(parents=True, exist_ok=True)\n\n\ndef result_file(category, name):\n    folder = OUT / category\n    folder.mkdir(parents=True, exist_ok=True)\n    return folder / name\n\n\ndef load():\n    frame = C[\"frame\"]\n    index = -1 if frame == \"last\" else 0 if frame == \"first\" else frame - 1\n    fmt = C[\"format\"]\n    path = ROOT / C[\"structure\"]\n    if fmt == \"auto\" and path.name.lower().startswith((\"poscar\", \"contcar\")):\n        fmt = \"vasp\"\n    if fmt == \"vasp\" or (fmt == \"auto\" and path.suffix.lower() == \".vasp\"):\n        lines = path.read_text(encoding=\"utf-8-sig\").splitlines()\n        for j in (6, 7):\n            if j \u003c len(lines) and lines[j].strip().lower().startswith(\"s\"):\n                counts = lines[j-1].split(\"!\")[0].split()\n                size = sum(map(int, counts))\n                rows = lines[j+2:j+2+size]\n                if len(rows) != size or any(len(row.split()) \u003c 6 or\n                        not set(row.split()[3:6]) \u003c= {\"T\", \"F\"} for row in rows):\n                    raise ValueError(\"Invalid Selective Dynamics flags\")\n                break\n    atoms = read(path, format=None if fmt == \"auto\" else fmt, index=index)\n    fixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}\n    if C[\"fixed\"] is not None and len(fixed) != C[\"fixed\"]:\n        raise ValueError(f\"Expected {C['fixed']} fixed atoms, got {len(fixed)}\")\n    print(f\"Atoms: {len(atoms)}, fully fixed: {len(fixed)}, PBC: {atoms.pbc}\")\n    return atoms\n\n\ndef attach(atoms):\n    model = ROOT / C[\"model\"]\n    if not model.is_file():\n        raise FileNotFoundError(model)\n    calc = MACECalculator(model_paths=str(model), device=C[\"device\"],\n                          default_dtype=C[\"dtype\"], head=C[\"head\"])\n    if not C[\"head\"] and len(getattr(calc, \"available_heads\", [])) > 1:\n        raise ValueError(\"Select a model head: \" + str(calc.available_heads))\n    if C[\"head\"] and getattr(calc, \"head\", None) != C[\"head\"]:\n        raise ValueError(\"Model head mismatch\")\n    atoms.calc = calc\n\n\ndef indices(atoms, selection):\n    if isinstance(selection, str):\n        selected = [i for i, a in enumerate(atoms) if a.symbol == selection]\n    else:\n        selected = [i - 1 for i in selection or []]\n    if selection and (not selected or max(selected) >= len(atoms)):\n        raise ValueError(f\"Invalid atom selection: {selection}\")\n    return selected\n\n\ndef save_structure(atoms, name=\"CONTCAR\"):\n    if atoms.cell.rank == 3 and atoms.pbc.all():\n        write(result_file(\"structures\", name), atoms, format=\"vasp\", direct=True)\n    else:\n        write(result_file(\"structures\", name + \".extxyz\"), atoms, format=\"extxyz\")\n\nfrom contextlib import ExitStack, contextmanager\nfrom itertools import groupby\nfrom ase.io.trajectory import Trajectory\n\n\ndef write_xdatcar_frame(file, atoms, frame, previous_cell):\n    \"\"\"Repeat the VASP header only when a variable cell changes.\"\"\"\n    cell = atoms.cell.array\n    if not np.array_equal(cell, previous_cell):\n        groups = [(symbol, len(list(group))) for symbol, group in groupby(atoms.get_chemical_symbols())]\n        print(\"MLIP-web\", \"1.0\", sep=\"\\n\", file=file)\n        np.savetxt(file, cell, fmt=\"%.16g\")\n        print(*(symbol for symbol, count in groups), file=file)\n        print(*(count for symbol, count in groups), file=file)\n    print(f\"Direct configuration={frame:6d}\", file=file)\n    np.savetxt(file, atoms.get_scaled_positions(wrap=False), fmt=\"%.16g\")\n    return cell.copy()\n\n\n@contextmanager\ndef trajectory_writer(name, atoms):\n    \"\"\"Stream each saved frame in atom order without wrapping the positions.\"\"\"\n    folder = Path(\"trajectories\") / name\n    with ExitStack() as stack:\n        traj = xyz = xdatcar = None\n        if C[\"save_traj\"]:\n            traj = stack.enter_context(Trajectory(result_file(folder, name + \".traj\"), \"w\", atoms))\n        if C[\"save_xyz\"]:\n            xyz = stack.enter_context(result_file(folder, name + \".xyz\").open(\"w\", encoding=\"utf-8\"))\n        if C[\"save_xdatcar\"]:\n            if atoms.cell.rank == 3 and atoms.pbc.all():\n                xdatcar = stack.enter_context(result_file(folder, \"XDATCAR\").open(\"w\", encoding=\"utf-8\"))\n            else:\n                print(\"XDATCAR skipped: a fully periodic 3D cell is required.\")\n        frame = 0\n        previous_cell = None\n\n        def save(step):\n            nonlocal frame, previous_cell\n            frame += 1\n            atoms.info[\"step\"] = step\n            if traj is not None:\n                traj.write()\n            if xyz is not None:\n                write(xyz, atoms, format=\"extxyz\", columns=[\"symbols\", \"positions\"], write_results=False)\n                xyz.flush()\n            if xdatcar is not None:\n                previous_cell = write_xdatcar_frame(xdatcar, atoms, frame, previous_cell)\n                xdatcar.flush()\n\n        yield save\n\n\nimport csv\nfrom ase.filters import FrechetCellFilter\nfrom ase.optimize import BFGS, FIRE, LBFGS\n\natoms = load()\nattach(atoms)\nselected = indices(atoms, C[\"track\"])\norigin = atoms.positions.copy()\ntarget = atoms\nif C[\"cell\"] != \"fixed\":\n    if atoms.cell.rank != 3 or not atoms.pbc.all():\n        raise ValueError(\"Cell relaxation requires a periodic 3D cell\")\n    atoms.get_stress()\n    target = FrechetCellFilter(atoms, mask=C[\"mask\"], scalar_pressure=C[\"pressure\"] * units.GPa)\noptions = {\"maxstep\": C[\"maxstep\"], \"logfile\": str(result_file(\"logs\", \"relax.log\"))}\nif C[\"restart\"]:\n    options[\"restart\"] = str(result_file(\"checkpoints\", \"optimizer.restart\"))\nif C[\"detail\"] is not None:\n    options[{\"BFGS\": \"alpha\", \"FIRE\": \"dt\", \"LBFGS\": \"memory\"}[C[\"method\"]]] = C[\"detail\"]\noptimizer = {\"BFGS\": BFGS, \"FIRE\": FIRE, \"LBFGS\": LBFGS}[C[\"method\"]](target, **options)\nlast = -1\nwith trajectory_writer(\"relax\", atoms) as save_frame:\n    def record():\n        global last\n        if optimizer.nsteps == last:\n            return\n        last = optimizer.nsteps\n        save_frame(last)\n        if selected:\n            with result_file(\"tables\", \"atoms.csv\").open(\"w\" if last == 0 else \"a\", newline=\"\") as file:\n                writer = csv.writer(file)\n                if last == 0:\n                    writer.writerow([\"step\", \"atom\", \"x_A\", \"y_A\", \"z_A\", \"displacement_A\"])\n                for i in selected:\n                    writer.writerow([last, i + 1, *atoms.positions[i], np.linalg.norm(atoms.positions[i]-origin[i])])\n\n    optimizer.attach(record, interval=C[\"save_every\"])\n    converged = optimizer.run(fmax=C[\"fmax\"], steps=C[\"steps\"])\n    record()\nprint(\"Converged:\", converged, \"steps:\", optimizer.nsteps)\nprint(\"Energy (eV):\", atoms.get_potential_energy())\nprint(\"Maximum constrained force (eV/A):\", np.linalg.norm(atoms.get_forces(), axis=1).max())\nif target is not atoms:\n    stress = atoms.get_stress() / units.GPa\n    stress[:3] += C[\"pressure\"]\n    print(\"Stress residual (GPa, xx yy zz yz xz xy):\", stress)\nsave_structure(atoms, \"CONTCAR\" if converged else \"CONTCAR.unconverged\")\nif C[\"extxyz\"]:\n    write(result_file(\"structures\", \"relax.extxyz\"), atoms)\n","zh":{"header":"# 结构弛豫 | ASE + MACE\n# 路径相对于脚本目录。原子编号从 1 开始，力的单位为 eV/Å。\n# 时间单位 fs，温度 K，压力 GPa，能量 eV。\n# fmax 是收敛阈值。maxstep 限制每次优化的位移。\n# 变胞掩码按 xx yy zz yz xz xy 排列，固定原子随晶格形变。\n","notes":{"model":"MACE 权重文件，绝对路径或相对脚本目录，如 'models/mace.model'。","head":"单头填 None，多头填实际名称，如 'omat_pbe'。续算沿用原值。","device":"'cpu' 适合小体系，'cuda' 使用首张可见 GPU，适合长轨迹。","dtype":"'float32' 节省显存，'float64' 用于精度敏感的能量差或能量漂移检查。","output":"结果根目录，'.' 为脚本目录。按用途自动建子目录，如 tables、structures、trajectories、logs、checkpoints、metadata。","save_traj":"True 保存 ASE 二进制轨迹，保留约束和计算信息。False 关闭。路径为 trajectories/任务名/任务名.traj。","save_xyz":"True 保存扩展 XYZ 多帧轨迹，含坐标（Å）、晶胞、周期边界和步号，适合 OVITO。False 关闭。","save_xdatcar":"True 保存 XDATCAR 分数坐标轨迹，适合 OVITO 和 VASP 后处理。仅完整三维周期晶胞可用。False 关闭。","structure":"输入结构路径，如 'POSCAR'、'CONTCAR' 或 'slab.cif'。相对路径从脚本目录算起。","format":"'auto' 自动识别，'vasp' 读取固定标记，'cif' 晶体，'xyz' 普通坐标，'extxyz' 含晶胞或属性。","frame":"'last' 末帧，'first' 首帧，或从 1 开始的帧号。单帧结构用 1。","fixed":"完全固定原子数校验，None 跳过，0 要求无完全固定原子，8 核对固定层。部分固定另计。","track":"None 不指定，'Cu' 选择该元素全部原子，[1, 2] 按文件顺序从 1 编号。","forces":"'both' 同时输出，'raw' 原始力用于 DFT 对照，'constrained' 约束后力用于检查可动原子。单位 eV/Å。","per_atom":"True 另报平均势能 eV/原子，便于比较同组成体系。False 只报总势能 eV。","raw_max":"True 另报全部原子的最大原始合力及编号，单位 eV/Å。False 只报可动原子最大力。","csv":"True 将受力写入 tables/forces.csv，False 在终端打印。","summary":"True 输出 metadata/summary.json，便于批量汇总。False 关闭。","extxyz":"True 在 structures/ 额外保存单帧扩展 XYZ，包含计算结果。False 关闭。","pairs":"原子对列表，[] 关闭测距，[[1, 2], [1, 3]] 输出两组距离。编号从 1 开始，单位 Å。","minimum_image":"True 按周期边界取最近镜像，适合跨胞近邻。False 使用直接笛卡尔距离。","stress":"'off' 关闭，'GPa' 宏观应力，'eV/A3' 使用 eV/Å³。需有效晶胞和支持应力的模型。","method":"'BFGS' 常规优化，'FIRE' 适合初始受力大，'LBFGS' 适合大体系。切换时将 detail 设为 None。","fmax":"收敛阈值，正数，单位 eV/Å。初筛可用 0.05，精修可用 0.01。变胞时还检查晶胞自由度。","maxstep":"单步位移上限，单位 Å。常用 0.2，振荡时可减至 0.1。","steps":"优化步数上限，正整数，如 500。到达上限仍未收敛时标记末态。","cell":"'fixed' 固定晶胞用于表面，'full' 全变胞用于块体，'plane' 面内或 'custom' 自定义需配合 mask。","mask":"固定或全变胞填 None。面内或自定义按 xx yy zz yz xz xy 填六个布尔值，True 放开。XY 面用 [True, True, False, False, False, True]。","pressure":"外压，单位 GPa。0 为零外压，正值表示压缩。仅用于变胞优化或 NPT。","save_every":"三个轨迹格式共用的保存间隔，单位为步。弛豫常用 1，MD 常用 5。末步总是保存。","restart":"True 保存 checkpoints/optimizer.restart，配合同一步结构用于重启。False 关闭。","detail":"None 使用 ASE 默认值。BFGS 填初始曲率 70 eV/Å²，FIRE 填初始步长 0.1（ASE 单位），LBFGS 填历史长度 100 步。","resume":"None 从结构开始，或填检查点路径如 'md-out/checkpoints/checkpoint.json'。续算恢复原参数与积分器状态。","length":"累计目标，按 length_unit 填总时长或总步数。续算从第 2000 步到第 3000 步填 3000。","length_unit":"'ps' 按物理时长，'steps' 按整数步数。1 fs 步长下 10 ps 对应 10000 步。","ensemble":"'NVE' 检查能量漂移，'NVT' 固定晶胞控温，'NPT' 用 MTK 控温控压，仅适用于无约束三维周期块体。","dt":"积分步长，单位 fs。常用 1，轻元素或高温时可试 0.5 并检查能量漂移。","temperature":"NVT/NPT 目标温度，单位 K，填正数，如 300 或 1000。NVE 不控温。","velocity":"'thermal' 按初温随机赋速，'input' 读取结构文件中的速度或动量。","initial":"随机赋速温度，单位 K。None 沿用目标温度，NVE 随机赋速时明确填正数。","friction":"NVT Langevin 摩擦系数，单位 fs⁻¹。常用 0.001–0.1，0.01 对应 100 fs 阻尼时间。","tdamp":"NPT 恒温时间，以积分步数计。常用 100，步长为 1 fs 时对应 100 fs。","pdamp":"NPT 恒压时间，以积分步数计。常用 1000，步长为 1 fs 时对应 1 ps。","log_every":"温度和能量记录间隔，正整数步。1 表示每步记录，便于检查能量漂移。","track_every":"指定原子位置、位移和受力记录间隔，正整数步。仅在 track 选定原子时生效。","checkpoint_every":"完整检查点间隔，正整数步，如 1000。减小间隔可减少中断后的重算量。","save_init":"True 在 initial_state/ 保存初速度和初始化后的随机状态，用于对照实验。False 关闭。","reference":"None 关闭高度，[1, 2, 3] 指定参考原子，['Cu', 4] 选初始最高的 4 个 Cu。按逐帧平均 Z 计算相对高度 Å。","seed_label":"随机种子，填数字字符串 '42' 或文本 'demo-01'。初速度和 Langevin 热浴共用随机数流。"}},"en":{"header":"# Relaxation | ASE + MACE\n# Paths are relative to this script. Atom IDs start at 1. Forces use eV/Å.\n# Time: fs, temperature: K, pressure: GPa, energy: eV.\n# fmax is the convergence threshold. maxstep limits each optimization step.\n# Cell mask: xx yy zz yz xz xy. Fixed atoms follow the cell deformation.\n","notes":{"model":"MACE weights. Absolute path or relative to this script, e.g. 'models/mace.model'.","head":"None for single-head weights. For multi-head models use the exact name, e.g. 'omat_pbe'. Match on resume.","device":"'cpu' for small systems, 'cuda' for the first visible GPU and longer runs.","dtype":"'float32' saves memory. Use 'float64' for sensitive energy differences or drift checks.","output":"Result root. '.' means the script folder. Creates tables, structures, trajectories, logs, checkpoints and metadata as needed.","save_traj":"True saves the ASE trajectory with constraints and calculation data under trajectories/\u003ctask>/\u003ctask>.traj. False skips it.","save_xyz":"True saves extended XYZ with positions (Å), cell, PBC and step for OVITO. False skips it.","save_xdatcar":"True saves fractional coordinates in XDATCAR for OVITO and VASP tools. Requires a fully periodic 3D cell. False skips it.","structure":"Input path, e.g. 'POSCAR', 'CONTCAR' or 'slab.cif'. Relative paths start at the script folder.","format":"'auto' detects format, 'vasp' reads constraints, 'cif' for crystals, 'xyz' for coordinates, 'extxyz' for cell or properties.","frame":"'last' for final, 'first' for initial, or a 1-based frame number. Use 1 for a single frame.","fixed":"Check fully fixed atoms. None skips the check, 0 requires none, 8 checks a fixed slab. Partial constraints are excluded.","track":"None for no selection, 'Cu' for all Cu atoms, [1, 2] for 1-based atom IDs in file order.","forces":"'both' for both sets, 'raw' for DFT comparison, 'constrained' for mobile sites. Units eV/Å.","per_atom":"True adds eV per atom for matching compositions. False reports total potential energy in eV only.","raw_max":"True adds the largest raw force in eV/Å and its ID. False keeps only the mobile maximum.","csv":"True writes tables/forces.csv. False prints forces to the console.","summary":"True writes metadata/summary.json for batch analysis. False disables it.","extxyz":"True saves a single extended XYZ snapshot with results under structures/. False disables it.","pairs":"Atom pairs. [] skips distances. [[1, 2], [1, 3]] measures two pairs in Å using 1-based IDs.","minimum_image":"True uses the nearest periodic image for neighbors. False uses direct Cartesian distances.","stress":"'off' disables stress, 'GPa' for bulk stress, 'eV/A3' for eV/Å³. Requires a cell and stress support.","method":"'BFGS' for routine runs, 'FIRE' for large initial forces, 'LBFGS' for large systems. Reset detail to None when switching.","fmax":"Positive convergence threshold in eV/Å. Try 0.05 for screening or 0.01 for refinement. Variable cells include cell degrees of freedom.","maxstep":"Maximum step in Å. Start at 0.2 and try 0.1 if the optimization oscillates.","steps":"Positive iteration limit, e.g. 500. The final structure is marked if convergence is not reached.","cell":"'fixed' for slabs, 'full' for bulk, 'plane' for in-plane strain or 'custom' with a mask.","mask":"None for fixed/full. For plane/custom use six booleans in xx yy zz yz xz xy order. True allows strain. XY uses [True, True, False, False, False, True].","pressure":"External pressure in GPa. Zero for no applied pressure, positive for compression. Used for variable cells or NPT.","save_every":"Shared trajectory interval in steps. Try 1 for relaxation or 5 for MD. Always saves the last step.","restart":"True saves checkpoints/optimizer.restart for the matching geometry. False disables it.","detail":"None for ASE defaults. BFGS uses initial curvature (70 eV/Å²), FIRE uses an initial step (0.1 ASE units), LBFGS uses history length (100 steps).","resume":"None starts from the structure. A path such as 'md-out/checkpoints/checkpoint.json' restores the saved settings and integrator.","length":"Cumulative target in length_unit. To continue from step 2000 to 3000, enter 3000.","length_unit":"'ps' for duration, 'steps' for an integer count. At 1 fs, 10 ps equals 10000 steps.","ensemble":"'NVE' to check energy drift, 'NVT' for fixed-cell temperature control, 'NPT' for unconstrained 3D bulk with MTK.","dt":"Time step in fs. Try 1, or 0.5 for light atoms or high temperatures. Check energy drift.","temperature":"NVT/NPT target in K. Use a positive value, e.g. 300 or 1000. NVE has no thermostat.","velocity":"'thermal' draws velocities at the initial temperature. 'input' reads velocities or momenta from the structure.","initial":"Temperature in K for thermal velocities. None uses the target. For thermal NVE enter a positive value.","friction":"NVT Langevin friction in fs⁻¹. Typical range 0.001–0.1. A value of 0.01 gives a 100 fs damping time.","tdamp":"NPT thermostat time in steps. A typical value of 100 equals 100 fs at a 1 fs time step.","pdamp":"NPT barostat time in steps. A typical value of 1000 equals 1 ps at a 1 fs time step.","log_every":"Temperature and energy interval in steps. Use 1 for every step to inspect energy drift.","track_every":"Steps between position, displacement and force records. Applies when track selects atoms.","checkpoint_every":"Positive checkpoint interval in steps, e.g. 1000. Shorter intervals reduce work lost on interruption.","save_init":"True saves initial velocities and RNG state in initial_state/ for paired runs. False disables this output.","reference":"None disables height. [1, 2, 3] selects IDs. ['Cu', 4] selects the initial top four Cu. Height in Å uses their current mean Z.","seed_label":"Random seed as a numeric string '42' or text 'demo-01'. Initial velocities and Langevin share the RNG stream."}}},"md":{"body":"from pathlib import Path\nimport json\nimport numpy as np\nfrom ase import units\nfrom ase.io import read, write\nfrom ase.constraints import FixAtoms\nfrom mace.calculators import MACECalculator\n\nROOT = Path(__file__).resolve().parent\nOUT = ROOT / C[\"output\"]\nOUT.mkdir(parents=True, exist_ok=True)\n\n\ndef result_file(category, name):\n    folder = OUT / category\n    folder.mkdir(parents=True, exist_ok=True)\n    return folder / name\n\n\ndef load():\n    frame = C[\"frame\"]\n    index = -1 if frame == \"last\" else 0 if frame == \"first\" else frame - 1\n    fmt = C[\"format\"]\n    path = ROOT / C[\"structure\"]\n    if fmt == \"auto\" and path.name.lower().startswith((\"poscar\", \"contcar\")):\n        fmt = \"vasp\"\n    if fmt == \"vasp\" or (fmt == \"auto\" and path.suffix.lower() == \".vasp\"):\n        lines = path.read_text(encoding=\"utf-8-sig\").splitlines()\n        for j in (6, 7):\n            if j \u003c len(lines) and lines[j].strip().lower().startswith(\"s\"):\n                counts = lines[j-1].split(\"!\")[0].split()\n                size = sum(map(int, counts))\n                rows = lines[j+2:j+2+size]\n                if len(rows) != size or any(len(row.split()) \u003c 6 or\n                        not set(row.split()[3:6]) \u003c= {\"T\", \"F\"} for row in rows):\n                    raise ValueError(\"Invalid Selective Dynamics flags\")\n                break\n    atoms = read(path, format=None if fmt == \"auto\" else fmt, index=index)\n    fixed = {int(i) for c in atoms.constraints if isinstance(c, FixAtoms) for i in c.get_indices()}\n    if C[\"fixed\"] is not None and len(fixed) != C[\"fixed\"]:\n        raise ValueError(f\"Expected {C['fixed']} fixed atoms, got {len(fixed)}\")\n    print(f\"Atoms: {len(atoms)}, fully fixed: {len(fixed)}, PBC: {atoms.pbc}\")\n    return atoms\n\n\ndef attach(atoms):\n    model = ROOT / C[\"model\"]\n    if not model.is_file():\n        raise FileNotFoundError(model)\n    calc = MACECalculator(model_paths=str(model), device=C[\"device\"],\n                          default_dtype=C[\"dtype\"], head=C[\"head\"])\n    if not C[\"head\"] and len(getattr(calc, \"available_heads\", [])) > 1:\n        raise ValueError(\"Select a model head: \" + str(calc.available_heads))\n    if C[\"head\"] and getattr(calc, \"head\", None) != C[\"head\"]:\n        raise ValueError(\"Model head mismatch\")\n    atoms.calc = calc\n\n\ndef indices(atoms, selection):\n    if isinstance(selection, str):\n        selected = [i for i, a in enumerate(atoms) if a.symbol == selection]\n    else:\n        selected = [i - 1 for i in selection or []]\n    if selection and (not selected or max(selected) >= len(atoms)):\n        raise ValueError(f\"Invalid atom selection: {selection}\")\n    return selected\n\n\ndef save_structure(atoms, name=\"CONTCAR\"):\n    if atoms.cell.rank == 3 and atoms.pbc.all():\n        write(result_file(\"structures\", name), atoms, format=\"vasp\", direct=True)\n    else:\n        write(result_file(\"structures\", name + \".extxyz\"), atoms, format=\"extxyz\")\n\nfrom contextlib import ExitStack, contextmanager\nfrom itertools import groupby\nfrom ase.io.trajectory import Trajectory\n\n\ndef write_xdatcar_frame(file, atoms, frame, previous_cell):\n    \"\"\"Repeat the VASP header only when a variable cell changes.\"\"\"\n    cell = atoms.cell.array\n    if not np.array_equal(cell, previous_cell):\n        groups = [(symbol, len(list(group))) for symbol, group in groupby(atoms.get_chemical_symbols())]\n        print(\"MLIP-web\", \"1.0\", sep=\"\\n\", file=file)\n        np.savetxt(file, cell, fmt=\"%.16g\")\n        print(*(symbol for symbol, count in groups), file=file)\n        print(*(count for symbol, count in groups), file=file)\n    print(f\"Direct configuration={frame:6d}\", file=file)\n    np.savetxt(file, atoms.get_scaled_positions(wrap=False), fmt=\"%.16g\")\n    return cell.copy()\n\n\n@contextmanager\ndef trajectory_writer(name, atoms):\n    \"\"\"Stream each saved frame in atom order without wrapping the positions.\"\"\"\n    folder = Path(\"trajectories\") / name\n    with ExitStack() as stack:\n        traj = xyz = xdatcar = None\n        if C[\"save_traj\"]:\n            traj = stack.enter_context(Trajectory(result_file(folder, name + \".traj\"), \"w\", atoms))\n        if C[\"save_xyz\"]:\n            xyz = stack.enter_context(result_file(folder, name + \".xyz\").open(\"w\", encoding=\"utf-8\"))\n        if C[\"save_xdatcar\"]:\n            if atoms.cell.rank == 3 and atoms.pbc.all():\n                xdatcar = stack.enter_context(result_file(folder, \"XDATCAR\").open(\"w\", encoding=\"utf-8\"))\n            else:\n                print(\"XDATCAR skipped: a fully periodic 3D cell is required.\")\n        frame = 0\n        previous_cell = None\n\n        def save(step):\n            nonlocal frame, previous_cell\n            frame += 1\n            atoms.info[\"step\"] = step\n            if traj is not None:\n                traj.write()\n            if xyz is not None:\n                write(xyz, atoms, format=\"extxyz\", columns=[\"symbols\", \"positions\"], write_results=False)\n                xyz.flush()\n            if xdatcar is not None:\n                previous_cell = write_xdatcar_frame(xdatcar, atoms, frame, previous_cell)\n                xdatcar.flush()\n\n        yield save\n\n\nimport csv\nimport hashlib\nimport os\nimport ase\nfrom importlib.metadata import version, PackageNotFoundError\nfrom ase import Atoms\nfrom ase.constraints import dict2constraint\nfrom ase.md import Langevin, VelocityVerlet\nfrom ase.md.nose_hoover_chain import MTKNPT\nfrom ase.md.velocitydistribution import thermalize_momenta\n\nREQUEST = C.copy()\nsource = ROOT / C[\"resume\"] if C[\"resume\"] else None\nsegment = OUT\nmodel_hash = hashlib.sha256()\nwith (ROOT / C[\"model\"]).open(\"rb\") as file:\n    for chunk in iter(lambda: file.read(1024**2), b\"\"):\n        model_hash.update(chunk)\nidentity = {\"ase\": ase.__version__, \"numpy\": np.__version__, \"sha256\": model_hash.hexdigest(),\n            \"head\": C[\"head\"], \"dtype\": C[\"dtype\"], \"device\": C[\"device\"]}\nfor package in (\"mace-torch\", \"torch\"):\n    try:\n        identity[package] = version(package)\n    except PackageNotFoundError:\n        identity[package] = None\nstate = None\nif source:\n    state = json.loads(source.read_text(encoding=\"utf-8\"))\n    if state[\"version\"] != 1 or state[\"identity\"] != identity:\n        raise ValueError(\"Checkpoint version, environment or model mismatch\")\n    C = state[\"config\"]\n    C.update(output=REQUEST[\"output\"], model=REQUEST[\"model\"])\n    for key in (\"save_traj\", \"save_xyz\", \"save_xdatcar\"):\n        C[key] = REQUEST[key]\n    atoms = Atoms(**state[\"atoms\"])\n    atoms.set_constraint([dict2constraint(c) for c in state[\"constraints\"]])\n    origin = np.array(state[\"origin\"])\n    start = state[\"step\"]\n    if start \u003c 0 or state[\"time_fs\"] != start * C[\"dt\"] or origin.shape != atoms.positions.shape:\n        raise ValueError(\"Invalid checkpoint coordinates or step\")\n    rng = np.random.Generator(np.random.PCG64())\n    rng.bit_generator.state = state[\"rng\"]\nelse:\n    atoms = load()\n    origin = atoms.positions.copy()\n    start = 0\n    label = str(C[\"seed_label\"])\n    C[\"seed\"] = int(label) if label.isdecimal() else int.from_bytes(label.encode(\"utf-8\"), \"big\")\n    rng = np.random.Generator(np.random.PCG64(C[\"seed\"]))\n    if C[\"velocity\"] == \"thermal\":\n        initial = C[\"initial\"] if C[\"initial\"] is not None else C[\"temperature\"]\n        if initial is None or initial \u003c= 0:\n            raise ValueError(\"Set a positive initial temperature for thermal NVE\")\n        thermalize_momenta(atoms, temperature_K=initial, rng=rng)\n    elif not atoms.has(\"momenta\"):\n        raise ValueError(\"No input velocities\")\n    atoms.set_momenta(atoms.get_momenta())\n\ndt = C[\"dt\"]\nsteps = REQUEST[\"length\"] if REQUEST[\"length_unit\"] == \"steps\" else REQUEST[\"length\"] * 1000 / dt\nif not np.isclose(steps, round(steps), rtol=0, atol=1e-8) or steps \u003c= start:\n    raise ValueError(\"Target must be a whole step after the checkpoint\")\nend = round(steps)\nif atoms.get_number_of_degrees_of_freedom() \u003c= 0:\n    raise ValueError(\"No mobile degrees of freedom\")\nattach(atoms)\nselected = indices(atoms, C[\"track\"])\nreference = C[\"reference\"]\nif reference and isinstance(reference[0], str):\n    candidates = indices(atoms, reference[0])\n    if reference[1] > len(candidates):\n        raise ValueError(\"Not enough surface atoms\")\n    reference = sorted(candidates, key=lambda i: origin[i, 2])[-reference[1]:]\nelse:\n    reference = indices(atoms, reference)\n\nif C[\"ensemble\"] == \"NVE\":\n    dynamics = VelocityVerlet(atoms, dt * units.fs)\nelif C[\"ensemble\"] == \"NVT\":\n    dynamics = Langevin(atoms, dt * units.fs, temperature_K=C[\"temperature\"],\n                        friction=C[\"friction\"] / units.fs, fixcm=False, rng=rng)\nelse:\n    if atoms.constraints or not atoms.pbc.all() or atoms.cell.rank != 3:\n        raise ValueError(\"MTK requires an unconstrained 3D periodic cell\")\n    atoms.get_stress()\n    dynamics = MTKNPT(atoms, dt * units.fs, temperature_K=C[\"temperature\"],\n                      pressure_au=C[\"pressure\"] * units.GPa,\n                      tdamp=C[\"tdamp\"] * dt * units.fs, pdamp=C[\"pdamp\"] * dt * units.fs)\n\n# MTK state is specific to the ASE version recorded in the checkpoint.\nvariables = {}\nif C[\"ensemble\"] == \"NPT\":\n    variables = {\"cell\": (dynamics, [\"_p_g\"]),\n                 \"thermostat\": (dynamics._thermostat, [\"_eta\", \"_p_eta\"]),\n                 \"barostat\": (dynamics._barostat, [\"_xi\", \"_p_xi\"])}\nif state:\n    if set(state[\"internal\"]) != set(variables):\n        raise ValueError(\"Incomplete integrator state\")\n    for name, (obj, fields) in variables.items():\n        for field in fields:\n            array = np.asarray(state[\"internal\"][name][field], dtype=float)\n            if array.shape != getattr(obj, field).shape:\n                raise ValueError(\"Invalid MTK state\")\n            setattr(obj, field, array)\n\ndef checkpoint(step):\n    record = {\n        \"version\": 1, \"identity\": identity, \"config\": C, \"step\": step, \"time_fs\": step * dt,\n        \"origin\": origin.tolist(), \"rng\": rng.bit_generator.state,\n        \"atoms\": {\"numbers\": atoms.numbers.tolist(), \"positions\": atoms.positions.tolist(),\n                  \"momenta\": atoms.get_momenta().tolist(), \"masses\": atoms.get_masses().tolist(),\n                  \"cell\": atoms.cell.array.tolist(), \"pbc\": atoms.pbc.tolist()},\n        \"constraints\": [c.todict() for c in atoms.constraints],\n        \"internal\": {name: {f: getattr(obj, f).tolist() for f in fields}\n                     for name, (obj, fields) in variables.items()},\n    }\n    path = result_file(\"checkpoints\", \"checkpoint.json\")\n    temp = path.with_suffix(\".tmp\")\n    temp.write_text(json.dumps(record, allow_nan=False), encoding=\"utf-8\")\n    if path.exists():\n        os.replace(path, path.with_name(\"checkpoint.previous.json\"))\n    os.replace(temp, path)\n\n# Each continuation has its own output segment and retains global step numbers.\nif source:\n    OUT = segment / f\"resume-{start}\"\n    OUT.mkdir()\nif (OUT / \"checkpoints\" / \"checkpoint.json\").exists() or (OUT / \"checkpoint.json\").exists():\n    raise FileExistsError(\"Choose a new output directory or resume from a checkpoint\")\nif not source and C[\"save_init\"]:\n    np.save(result_file(\"initial_state\", \"initial_velocities.npy\"), atoms.get_velocities())\n    result_file(\"initial_state\", \"rng_after_init.json\").write_text(json.dumps(rng.bit_generator.state))\nif C[\"summary\"]:\n    result_file(\"metadata\", \"settings.json\").write_text(json.dumps(C, indent=2), encoding=\"utf-8\")\nwith ExitStack() as files:\n    log = files.enter_context(result_file(\"tables\", \"steps.csv\").open(\"w\", newline=\"\"))\n    report = files.enter_context(result_file(\"logs\", \"md.log\").open(\"w\"))\n    save_frame = files.enter_context(trajectory_writer(\"md\", atoms))\n    writer = csv.writer(log)\n    writer.writerow([\"step\", \"time_fs\", \"T_K\", \"Epot_eV\", \"Ekin_eV\", \"Etot_eV\"])\n    if selected:\n        track = files.enter_context(result_file(\"tables\", \"atoms.csv\").open(\"w\", newline=\"\"))\n        track_writer = csv.writer(track)\n        track_writer.writerow([\"step\", \"atom\", \"x_A\", \"y_A\", \"z_A\", \"displacement_A\",\n                               \"Fx_eV_A\", \"Fy_eV_A\", \"Fz_eV_A\", \"height_A\"])\n    for step in range(start if not source else start + 1, end + 1):\n        if step > start:\n            dynamics.step()\n        if step % C[\"log_every\"] == 0 or step == end:\n            ep, ek = atoms.get_potential_energy(), atoms.get_kinetic_energy()\n            row = [step, step * dt, atoms.get_temperature(), ep, ek, ep + ek]\n            writer.writerow(row)\n            print(*row, file=report)\n        if selected and (step % C[\"track_every\"] == 0 or step == end):\n            positions = atoms.positions\n            forces = atoms.get_forces(apply_constraint=False)\n            for i in selected:\n                height = positions[i, 2] - positions[reference, 2].mean() if reference else \"\"\n                track_writer.writerow([step, i + 1, *positions[i], np.linalg.norm(positions[i]-origin[i]),\n                                       *forces[i], height])\n        if step % C[\"save_every\"] == 0 or step == end:\n            save_frame(step)\n        if step % C[\"checkpoint_every\"] == 0 or step == end:\n            log.flush()\n            report.flush()\n            if selected:\n                track.flush()\n            checkpoint(step)\nsave_structure(atoms)\nif C[\"summary\"]:\n    result_file(\"metadata\", \"summary.json\").write_text(json.dumps({\"steps\": end, \"time_fs\": end * dt}))\nprint(\"Completed steps:\", end, \"seed:\", C[\"seed_label\"])\n","zh":{"header":"# 分子动力学 | ASE + MACE\n# 路径相对于脚本目录。原子编号从 1 开始，力的单位为 eV/Å。\n# 时间单位 fs，温度 K，压力 GPa，能量 eV。\n# length 是累计目标。续算恢复原速度、随机数状态及积分器变量。\n# 每个保存间隔均以步数计。表层高度以初始选定原子的逐帧平均 Z 为基准。\n","notes":{"model":"MACE 权重文件，绝对路径或相对脚本目录，如 'models/mace.model'。","head":"单头填 None，多头填实际名称，如 'omat_pbe'。续算沿用原值。","device":"'cpu' 适合小体系，'cuda' 使用首张可见 GPU，适合长轨迹。","dtype":"'float32' 节省显存，'float64' 用于精度敏感的能量差或能量漂移检查。","output":"结果根目录，'.' 为脚本目录。按用途自动建子目录，如 tables、structures、trajectories、logs、checkpoints、metadata。","save_traj":"True 保存 ASE 二进制轨迹，保留约束和计算信息。False 关闭。路径为 trajectories/任务名/任务名.traj。","save_xyz":"True 保存扩展 XYZ 多帧轨迹，含坐标（Å）、晶胞、周期边界和步号，适合 OVITO。False 关闭。","save_xdatcar":"True 保存 XDATCAR 分数坐标轨迹，适合 OVITO 和 VASP 后处理。仅完整三维周期晶胞可用。False 关闭。","structure":"输入结构路径，如 'POSCAR'、'CONTCAR' 或 'slab.cif'。相对路径从脚本目录算起。","format":"'auto' 自动识别，'vasp' 读取固定标记，'cif' 晶体，'xyz' 普通坐标，'extxyz' 含晶胞或属性。","frame":"'last' 末帧，'first' 首帧，或从 1 开始的帧号。单帧结构用 1。","fixed":"完全固定原子数校验，None 跳过，0 要求无完全固定原子，8 核对固定层。部分固定另计。","track":"None 不指定，'Cu' 选择该元素全部原子，[1, 2] 按文件顺序从 1 编号。","forces":"'both' 同时输出，'raw' 原始力用于 DFT 对照，'constrained' 约束后力用于检查可动原子。单位 eV/Å。","per_atom":"True 另报平均势能 eV/原子，便于比较同组成体系。False 只报总势能 eV。","raw_max":"True 另报全部原子的最大原始合力及编号，单位 eV/Å。False 只报可动原子最大力。","csv":"True 将受力写入 tables/forces.csv，False 在终端打印。","summary":"True 在 metadata/ 保存 settings.json 和 summary.json，便于复查模拟设置。False 关闭。","extxyz":"True 在 structures/ 额外保存单帧扩展 XYZ，包含计算结果。False 关闭。","pairs":"原子对列表，[] 关闭测距，[[1, 2], [1, 3]] 输出两组距离。编号从 1 开始，单位 Å。","minimum_image":"True 按周期边界取最近镜像，适合跨胞近邻。False 使用直接笛卡尔距离。","stress":"'off' 关闭，'GPa' 宏观应力，'eV/A3' 使用 eV/Å³。需有效晶胞和支持应力的模型。","method":"'BFGS' 常规优化，'FIRE' 适合初始受力大，'LBFGS' 适合大体系。切换时将 detail 设为 None。","fmax":"收敛阈值，正数，单位 eV/Å。初筛可用 0.05，精修可用 0.01。变胞时还检查晶胞自由度。","maxstep":"单步位移上限，单位 Å。常用 0.2，振荡时可减至 0.1。","steps":"优化步数上限，正整数，如 500。到达上限仍未收敛时标记末态。","cell":"'fixed' 固定晶胞用于表面，'full' 全变胞用于块体，'plane' 面内或 'custom' 自定义需配合 mask。","mask":"固定或全变胞填 None。面内或自定义按 xx yy zz yz xz xy 填六个布尔值，True 放开。XY 面用 [True, True, False, False, False, True]。","pressure":"外压，单位 GPa。0 为零外压，正值表示压缩。仅用于变胞优化或 NPT。","save_every":"三个轨迹格式共用的保存间隔，单位为步。弛豫常用 1，MD 常用 5。末步总是保存。","restart":"True 保存 checkpoints/optimizer.restart，配合同一步结构用于重启。False 关闭。","detail":"None 使用 ASE 默认值。BFGS 填初始曲率 70 eV/Å²，FIRE 填初始步长 0.1（ASE 单位），LBFGS 填历史长度 100 步。","resume":"None 从结构开始，或填检查点路径如 'md-out/checkpoints/checkpoint.json'。续算恢复原参数与积分器状态。","length":"累计目标，按 length_unit 填总时长或总步数。续算从第 2000 步到第 3000 步填 3000。","length_unit":"'ps' 按物理时长，'steps' 按整数步数。1 fs 步长下 10 ps 对应 10000 步。","ensemble":"'NVE' 检查能量漂移，'NVT' 固定晶胞控温，'NPT' 用 MTK 控温控压，仅适用于无约束三维周期块体。","dt":"积分步长，单位 fs。常用 1，轻元素或高温时可试 0.5 并检查能量漂移。","temperature":"NVT/NPT 目标温度，单位 K，填正数，如 300 或 1000。NVE 不控温。","velocity":"'thermal' 按初温随机赋速，'input' 读取结构文件中的速度或动量。","initial":"随机赋速温度，单位 K。None 沿用目标温度，NVE 随机赋速时明确填正数。","friction":"NVT Langevin 摩擦系数，单位 fs⁻¹。常用 0.001–0.1，0.01 对应 100 fs 阻尼时间。","tdamp":"NPT 恒温时间，以积分步数计。常用 100，步长为 1 fs 时对应 100 fs。","pdamp":"NPT 恒压时间，以积分步数计。常用 1000，步长为 1 fs 时对应 1 ps。","log_every":"温度和能量记录间隔，正整数步。1 表示每步记录，便于检查能量漂移。","track_every":"指定原子位置、位移和受力记录间隔，正整数步。仅在 track 选定原子时生效。","checkpoint_every":"完整检查点间隔，正整数步，如 1000。减小间隔可减少中断后的重算量。","save_init":"True 在 initial_state/ 保存初速度和初始化后的随机状态，用于对照实验。False 关闭。","reference":"None 关闭高度，[1, 2, 3] 指定参考原子，['Cu', 4] 选初始最高的 4 个 Cu。按逐帧平均 Z 计算相对高度 Å。","seed_label":"随机种子，填数字字符串 '42' 或文本 'demo-01'。初速度和 Langevin 热浴共用随机数流。"}},"en":{"header":"# Molecular dynamics | ASE + MACE\n# Paths are relative to this script. Atom IDs start at 1. Forces use eV/Å.\n# Time: fs, temperature: K, pressure: GPa, energy: eV.\n# length is the cumulative target. Resume restores momenta, RNG and integrator state.\n# Intervals count steps. Height uses the current mean Z of the initial reference group.\n","notes":{"model":"MACE weights. Absolute path or relative to this script, e.g. 'models/mace.model'.","head":"None for single-head weights. For multi-head models use the exact name, e.g. 'omat_pbe'. Match on resume.","device":"'cpu' for small systems, 'cuda' for the first visible GPU and longer runs.","dtype":"'float32' saves memory. Use 'float64' for sensitive energy differences or drift checks.","output":"Result root. '.' means the script folder. Creates tables, structures, trajectories, logs, checkpoints and metadata as needed.","save_traj":"True saves the ASE trajectory with constraints and calculation data under trajectories/\u003ctask>/\u003ctask>.traj. False skips it.","save_xyz":"True saves extended XYZ with positions (Å), cell, PBC and step for OVITO. False skips it.","save_xdatcar":"True saves fractional coordinates in XDATCAR for OVITO and VASP tools. Requires a fully periodic 3D cell. False skips it.","structure":"Input path, e.g. 'POSCAR', 'CONTCAR' or 'slab.cif'. Relative paths start at the script folder.","format":"'auto' detects format, 'vasp' reads constraints, 'cif' for crystals, 'xyz' for coordinates, 'extxyz' for cell or properties.","frame":"'last' for final, 'first' for initial, or a 1-based frame number. Use 1 for a single frame.","fixed":"Check fully fixed atoms. None skips the check, 0 requires none, 8 checks a fixed slab. Partial constraints are excluded.","track":"None for no selection, 'Cu' for all Cu atoms, [1, 2] for 1-based atom IDs in file order.","forces":"'both' for both sets, 'raw' for DFT comparison, 'constrained' for mobile sites. Units eV/Å.","per_atom":"True adds eV per atom for matching compositions. False reports total potential energy in eV only.","raw_max":"True adds the largest raw force in eV/Å and its ID. False keeps only the mobile maximum.","csv":"True writes tables/forces.csv. False prints forces to the console.","summary":"True saves settings.json and summary.json in metadata/ for reproducibility. False disables them.","extxyz":"True saves a single extended XYZ snapshot with results under structures/. False disables it.","pairs":"Atom pairs. [] skips distances. [[1, 2], [1, 3]] measures two pairs in Å using 1-based IDs.","minimum_image":"True uses the nearest periodic image for neighbors. False uses direct Cartesian distances.","stress":"'off' disables stress, 'GPa' for bulk stress, 'eV/A3' for eV/Å³. Requires a cell and stress support.","method":"'BFGS' for routine runs, 'FIRE' for large initial forces, 'LBFGS' for large systems. Reset detail to None when switching.","fmax":"Positive convergence threshold in eV/Å. Try 0.05 for screening or 0.01 for refinement. Variable cells include cell degrees of freedom.","maxstep":"Maximum step in Å. Start at 0.2 and try 0.1 if the optimization oscillates.","steps":"Positive iteration limit, e.g. 500. The final structure is marked if convergence is not reached.","cell":"'fixed' for slabs, 'full' for bulk, 'plane' for in-plane strain or 'custom' with a mask.","mask":"None for fixed/full. For plane/custom use six booleans in xx yy zz yz xz xy order. True allows strain. XY uses [True, True, False, False, False, True].","pressure":"External pressure in GPa. Zero for no applied pressure, positive for compression. Used for variable cells or NPT.","save_every":"Shared trajectory interval in steps. Try 1 for relaxation or 5 for MD. Always saves the last step.","restart":"True saves checkpoints/optimizer.restart for the matching geometry. False disables it.","detail":"None for ASE defaults. BFGS uses initial curvature (70 eV/Å²), FIRE uses an initial step (0.1 ASE units), LBFGS uses history length (100 steps).","resume":"None starts from the structure. A path such as 'md-out/checkpoints/checkpoint.json' restores the saved settings and integrator.","length":"Cumulative target in length_unit. To continue from step 2000 to 3000, enter 3000.","length_unit":"'ps' for duration, 'steps' for an integer count. At 1 fs, 10 ps equals 10000 steps.","ensemble":"'NVE' to check energy drift, 'NVT' for fixed-cell temperature control, 'NPT' for unconstrained 3D bulk with MTK.","dt":"Time step in fs. Try 1, or 0.5 for light atoms or high temperatures. Check energy drift.","temperature":"NVT/NPT target in K. Use a positive value, e.g. 300 or 1000. NVE has no thermostat.","velocity":"'thermal' draws velocities at the initial temperature. 'input' reads velocities or momenta from the structure.","initial":"Temperature in K for thermal velocities. None uses the target. For thermal NVE enter a positive value.","friction":"NVT Langevin friction in fs⁻¹. Typical range 0.001–0.1. A value of 0.01 gives a 100 fs damping time.","tdamp":"NPT thermostat time in steps. A typical value of 100 equals 100 fs at a 1 fs time step.","pdamp":"NPT barostat time in steps. A typical value of 1000 equals 1 ps at a 1 fs time step.","log_every":"Temperature and energy interval in steps. Use 1 for every step to inspect energy drift.","track_every":"Steps between position, displacement and force records. Applies when track selects atoms.","checkpoint_every":"Positive checkpoint interval in steps, e.g. 1000. Shorter intervals reduce work lost on interruption.","save_init":"True saves initial velocities and RNG state in initial_state/ for paired runs. False disables this output.","reference":"None disables height. [1, 2, 3] selects IDs. ['Cu', 4] selects the initial top four Cu. Height in Å uses their current mean Z.","seed_label":"Random seed as a numeric string '42' or text 'demo-01'. Initial velocities and Langevin share the RNG stream."}}}},"shell":{"zh":{"job":"# 队列显示名称，建议用短英文名，如 cu-md。","partition":"# 站点分区名，如 gpu。CUDA 需 GPU 分区，省略使用站点默认值。","nodes":"# 申请节点数。单进程脚本使用 1 个节点。","ntasks":"# 任务数，填 1。增加任务数可能重复执行同一脚本。","cpus":"# 每任务 CPU 核数，正整数，如 2。线程数应与申请资源匹配。","gpu":"# CUDA 申请 1 张 GPU。按站点二选一 --gpus=1 或 --gres=gpu:1，可指定型号如 --gres=gpu:a100:1。CPU 作业省略。","memory":"# 内存按节点 --mem=8G 或按 CPU --mem-per-cpu=4G，二选一。可用 K、M、G、T，省略单位为 MiB。","time":"# 最长运行时间，时:分:秒或天-时:分:秒，如 00:40:00 或 1-02:00:00。","account":"# 项目计费账号，按站点授权填写，如 project01。","qos":"# 服务质量名称，如 normal。按站点允许的队列策略选择。","constraint":"# 节点特征，如 avx2。仅在需要指定硬件时使用。","workdir":"# 作业工作目录，填绝对路径。省略时使用提交目录。Python 文件需放在这里。","log":"# 标准输出路径，%x 为作业名，%j 为作业号。子目录需提前创建。","error":"# 标准错误路径，如 logs/%x-%j.err。省略时与标准输出合并。","module":"# 按计算节点环境加载模块及版本，如 python/3.11。","conda":"# 初始化 Conda 的 Bash 函数，需先让 conda 命令可用。","env":"# Conda 环境名或路径，如 mace。环境需提供 ASE、MACE 和 PyTorch。","venv":"# 激活虚拟环境，路径指向该环境下的 bin/activate。","OMP":"# OpenMP 线程数，正整数。单 GPU 作业可从 1 开始。","MKL":"# Intel MKL 线程数，正整数。小体系可用 1，避免线程争用。","OPENBLAS":"# OpenBLAS 线程数，正整数。多线程时按 CPU 核数调整。","launch":"# 按站点选择直接运行或加 srun。可换成指定 Python 解释器路径。-u 实时写日志。脚本名选 sp.py、relax.py 或 md.py。"},"en":{"job":"# Queue label, e.g. cu-md.","partition":"# Site partition, e.g. gpu. CUDA needs GPU resources. Omit for the site default.","nodes":"# Node count. Use 1 for this single-process script.","ntasks":"# Task count. Use 1 to avoid running duplicate copies of the script.","cpus":"# CPU cores per task, positive integer, e.g. 2. Match the thread settings to this allocation.","gpu":"# Request one GPU for CUDA. Use --gpus=1 or --gres=gpu:1 by site. Optional type, e.g. --gres=gpu:a100:1. Omit for CPU.","memory":"# Use either --mem=8G per node or --mem-per-cpu=4G per CPU. Units K, M, G or T. Bare numbers use MiB.","time":"# Wall time in HH:MM:SS or D-HH:MM:SS, e.g. 00:40:00 or 1-02:00:00.","account":"# Project charge account from your site, e.g. project01.","qos":"# Site-approved quality of service, e.g. normal.","constraint":"# Node feature, e.g. avx2. Set for specific hardware requirements.","workdir":"# Absolute working directory containing the Python file. Default is the submission directory.","log":"# Standard output path. %x is the job name, %j the job ID. Create parent folders first.","error":"# Error log path, e.g. logs/%x-%j.err. Omit to merge with stdout.","module":"# Load a site module and version, e.g. python/3.11.","conda":"# Initialize Conda in Bash. The conda command must already be available.","env":"# Conda environment name or path, e.g. mace. It must provide ASE, MACE and PyTorch.","venv":"# Activate a virtual environment using its bin/activate script.","OMP":"# OpenMP thread count, positive integer. Start with 1 for a single GPU.","MKL":"# Intel MKL threads, positive integer. Use 1 for small systems to reduce contention.","OPENBLAS":"# OpenBLAS threads, positive integer. Scale to the allocated CPU cores.","launch":"# Run directly or prefix with srun as required. Use python or an interpreter path. -u flushes logs. Choose sp.py, relax.py or md.py."}},"files":{"sp":"sp.py","relax":"relax.py","md":"md.py"},"flags":["save_traj","save_xyz","save_xdatcar"]};
+"use strict";
+
+function showPythonGuide() {
+  const brand = document.querySelector(".brand");
+  const guide = document.createElement("button");
+  guide.type = "button";
+  guide.id = "python-guide";
+  guide.setAttribute("aria-haspopup", "dialog");
+  guide.textContent = t("推荐 Python 版 · 可核对结构", "Python edition recommended");
+  guide.onclick = () => {
+    const dialog = element("dialog");
+    dialog.id = "python-setup";
+    dialog.setAttribute("aria-labelledby", "python-title");
+    const title = element("h2", t("推荐使用 Python 后端版", "Recommended Python edition"));
+    title.id = "python-title";
+    const close = button(t("关闭", "Close"), false, () => dialog.close());
+    dialog.append(title, element("p", t(
+      "用 ASE 核对结构文件的元素、晶胞、周期边界和固定原子。需要 Python 3.11 或更高版本。",
+      "Use ASE to inspect elements, the cell, periodic boundaries and fixed atoms. Requires Python 3.11 or later."
+    )), element("p", t(
+      "下载同一版本的 .whl 安装包，在下载目录执行以下命令。也可解压源码包后运行 start.bat 或 start.sh。",
+      "Download the matching .whl and run these commands in its folder. Alternatively, extract the source archive and run start.bat or start.sh."
+    )), element("code", "python -m pip install mlip_web-0.1.0-py3-none-any.whl\npython -m mlip_web"), close);
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+  };
+  document.getElementById(guide.id)?.remove();
+  brand.append(guide);
+}
+
+// The HTML builder supplies the Python script bodies, headers and bilingual notes.
+function offlinePreview(data) {
+  const {task, lang = "zh"} = data;
+  const {files, flags, scripts, shell} = offlineData;
+  const fail = (field, reason = "invalid") => { throw {field, reason}; };
+  const flag = (key, fallback = false) => (data[key] ?? fallback) === true;
+  function value(key, fallback = "", required = false) {
+    const raw = data[key] === undefined ? fallback : data[key];
+    if (typeof raw !== "string" || /[\x00-\x1f]/.test(raw)) fail(key);
+    const text = raw.trim();
+    if (required && !text) fail(key, "required");
+    return text;
+  }
+  function option(key, choices) {
+    const selected = value(key, choices[0]);
+    if (!choices.includes(selected)) fail(key);
+    return selected;
+  }
+  function number(key, fallback = "", integer = false, signed = false) {
+    const raw = value(key, String(fallback), true);
+    const pattern = integer ? /^[+-]?\d+$/ : /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+    const n = Number(raw);
+    if (!pattern.test(raw) || Math.abs(n) > Number.MAX_SAFE_INTEGER || (!signed && n <= 0)) fail(key);
+    return n;
+  }
+  function atomList(key) {
+    const raw = value(key, "", true);
+    if (!/^[1-9]\d*(?:[ ,]+[1-9]\d*)*$/.test(raw)) fail(key);
+    const ids = raw.split(/[ ,]+/).map(Number);
+    if (!ids.every(Number.isSafeInteger)) fail(key);
+    return [...new Set(ids)];
+  }
+  function structure(config) {
+    config.structure = value("structure", "POSCAR", true);
+    config.format = option("format", ["auto", "vasp", "cif", "xyz", "extxyz"]);
+    config.frame = option("frame", ["last", "first", "index"]);
+    if (config.frame === "index") {
+      config.frame = number("frame_index", "", true);
+      if (config.format === "vasp" && config.frame !== 1) fail("frame_index");
+    }
+    config.fixed = value("fixed") ? number("fixed", "", true, true) : null;
+    if (config.fixed < 0) fail("fixed");
+    const track = value("track");
+    config.track = !track ? null : /^[A-Z][a-z]?$/.test(track) ? track : atomList("track");
+  }
+  function singlePoint(config) {
+    Object.assign(config, {
+      forces: option("forces", ["both", "raw", "constrained"]), per_atom: flag("per_atom"),
+      raw_max: flag("raw_max"), csv: flag("csv", true), summary: flag("summary"),
+      extxyz: flag("extxyz"), pairs: [], minimum_image: option("distance", ["mic", "direct"]) === "mic",
+      stress: option("stress", ["off", "GPa", "eV/A3"])
+    });
+    const pairs = value("pairs");
+    if (pairs) for (const pair of pairs.split(",")) {
+      if (!/^\s*[1-9]\d*\s*-\s*[1-9]\d*\s*$/.test(pair)) fail("pairs");
+      const ids = pair.split("-").map(Number);
+      if (!ids.every(Number.isSafeInteger)) fail("pairs");
+      config.pairs.push(ids);
+    }
+  }
+  function relaxation(config) {
+    const cell = option("cell", ["fixed", "full", "plane", "custom"]);
+    const axes = ["xx", "yy", "zz", "yz", "xz", "xy"];
+    let mask = null;
+    if (cell === "plane") {
+      const plane = option("plane", ["xy", "xz", "yz"]);
+      mask = axes.map(axis => [...axis].every(c => plane.includes(c)));
+    } else if (cell === "custom") {
+      mask = axes.map(axis => flag(axis));
+      if (!mask.some(Boolean)) fail("xx", "axis");
+    }
+    Object.assign(config, {
+      method: option("method", ["BFGS", "FIRE", "LBFGS"]),
+      fmax: number("fmax", 0.02), maxstep: number("maxstep", 0.2), steps: number("steps", 500, true),
+      cell, mask, pressure: cell === "fixed" ? 0 : number("pressure", 0, false, true),
+      save_every: number("save_every", 1, true), restart: flag("restart"), extxyz: flag("extxyz")
+    });
+    const detail = {BFGS: "alpha", FIRE: "fire_dt", LBFGS: "memory"}[config.method];
+    config.detail = value(detail) ? number(detail, "", detail === "memory") : null;
+  }
+  function dynamics(config, resume) {
+    const unit = option("length_unit", ["ps", "steps"]);
+    const length = number("length", "", unit === "steps");
+    Object.assign(config, {resume: resume ? value("checkpoint", "", true) : null, length, length_unit: unit});
+    if (resume) return;
+    const ensemble = option("ensemble", ["NVT", "NVE", "NPT"]);
+    const dt = number("dt", 1);
+    const steps = length * 1000 / dt;
+    if (unit === "ps" && (steps < 1 || steps > Number.MAX_SAFE_INTEGER ||
+        Math.abs(steps - Math.round(steps)) > 1e-8)) fail("length", "fraction");
+    Object.assign(config, {
+      ensemble, dt, temperature: ensemble === "NVE" ? null : number("temperature"),
+      velocity: option("velocity", ["thermal", "input"]), save_every: number("save_every", 5, true),
+      log_every: number("log_every", 1, true), track_every: config.track ? number("track_every", 1, true) : 1,
+      checkpoint_every: number("checkpoint_every", 1000, true), save_init: flag("save_init"),
+      summary: flag("summary"), reference: null, initial: null
+    });
+    if (config.velocity === "thermal" && (value("initial") || ensemble === "NVE")) {
+      config.initial = number("initial");
+    }
+    config.friction = ensemble === "NVT" ? number("friction", 0.01) : 0.01;
+    config.pressure = ensemble === "NPT" ? number("pressure", 0, false, true) : 0;
+    config.tdamp = ensemble === "NPT" ? number("tdamp", 100) : 100;
+    config.pdamp = ensemble === "NPT" ? number("pdamp", 1000) : 1000;
+    config.seed_label = value("seed") || String(crypto.getRandomValues(new BigUint64Array(1))[0]);
+    if (new TextEncoder().encode(config.seed_label).length > 128) fail("seed");
+    if (flag("height")) {
+      if (!config.track) fail("track", "required");
+      if (option("reference_mode", ["indices", "surface"]) === "indices") {
+        config.reference = atomList("reference");
+      } else {
+        const symbol = value("surface", "", true);
+        if (!/^[A-Z][a-z]?$/.test(symbol)) fail("surface");
+        config.reference = [symbol, number("count", "", true)];
+      }
+    }
+  }
+  function python() {
+    const resume = task === "md" && flag("resume");
+    const config = {
+      model: value("model", "", true), head: value("head") || null,
+      device: option("device", ["cpu", "cuda"]), dtype: option("dtype", ["float32", "float64"]),
+      output: value("output", ".") || "."
+    };
+    if (task !== "sp") for (const key of flags) config[key] = flag(key, true);
+    if (!resume) structure(config);
+    if (task === "sp") singlePoint(config);
+    if (task === "relax") relaxation(config);
+    if (task === "md") dynamics(config, resume);
+    const script = scripts[task];
+    const detailed = flag("comments", true);
+    const {header, notes} = script[lang];
+    const settings = pythonSettings(config, notes, detailed);
+    return (detailed ? header : header.split("\n")[0] + "\n") + settings + "\n\n" + script.body;
+  }
+  function slurm() {
+    const lines = ["#!/usr/bin/env bash"];
+    const emit = (key, text) => {
+      lines.push(text);
+      if (flag("comments", true)) lines.push(shell[lang][key]);
+    };
+    const positive = /^[1-9]\d*$/;
+    function directive(key, name = key, fallback = "", pattern = /^[A-Za-z0-9_.:/%+,\[\]@-]+$/) {
+      const text = value(key, fallback);
+      if (!text) return;
+      if (!pattern.test(text)) fail(key);
+      emit(key, "#SBATCH --" + name + "=" + text);
+    }
+    directive("job", "job-name", "mlip-" + task);
+    directive("partition");
+    emit("nodes", "#SBATCH --nodes=1");
+    emit("ntasks", "#SBATCH --ntasks=1");
+    directive("cpus", "cpus-per-task", "2", positive);
+    if (value("device") === "cuda") {
+      const gpu = value("gpu_type");
+      if (gpu && !/^[\p{L}\p{N}_.-]+$/u.test(gpu)) fail("gpu_type");
+      const prefix = value("gpu_mode") === "gres" ? "--gres=gpu:" : "--gpus=";
+      emit("gpu", "#SBATCH " + prefix + (gpu ? gpu + ":" : "") + "1");
+    }
+    directive("memory", value("mem_mode") === "cpu" ? "mem-per-cpu" : "mem", "", /^[1-9]\d*[KMGTPkmgpt]?$/);
+    directive("time", "time", "", /^(?:\d+-)?\d+:[0-5]\d:[0-5]\d$/);
+    for (const key of ["account", "qos", "constraint"]) directive(key);
+    if (value("workdir") && !value("workdir").startsWith("/")) fail("workdir");
+    directive("workdir", "chdir");
+    directive("log", "output", "%x-%j.log");
+    directive("error");
+    lines.push("", "set -euo pipefail");
+    if (value("module")) emit("module", "module load " + shellQuote(value("module")));
+    const mode = value("env_mode");
+    const path = value("env");
+    if (["conda", "venv", "python"].includes(mode) && !path) fail("env", "required");
+    if (mode === "conda") {
+      emit("conda", 'source "$(conda info --base)/etc/profile.d/conda.sh"');
+      emit("env", "conda activate " + shellQuote(path));
+    }
+    if (mode === "venv") emit("venv", "source " + shellQuote(path.replace(/\/+$/, "") + "/bin/activate"));
+    for (const key of ["OMP", "MKL", "OPENBLAS"]) {
+      const count = value(key, "1");
+      if (!positive.test(count)) fail(key);
+      emit(key, "export " + key + "_NUM_THREADS=" + count);
+    }
+    const executable = mode === "python" ? shellQuote(path) : "python";
+    const prefix = value("launch") === "srun" ? "srun " : "";
+    emit("launch", prefix + executable + " -u " + files[task]);
+    return lines.join("\n") + "\n";
+  }
+  const result = {};
+  for (const [name, build] of [["python", python], ["slurm", slurm]]) {
+    if (name === "slurm" && !data.slurm) continue;
+    try {
+      if (!Object.hasOwn(files, task)) fail("task");
+      if (!["zh", "en"].includes(lang)) fail("lang");
+      result[name] = {text: build()};
+    } catch (error) {
+      if (!error.field) throw error;
+      result[name] = error;
+    }
+  }
+  return result;
+}
+
+function shellQuote(text) {
+  return /^[A-Za-z0-9_@%+=:,./-]+$/.test(text) ? text : "'" + text.replaceAll("'", "'\"'\"'") + "'";
+}
+
+function pythonLiteral(value, float = false) {
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "True" : "False";
+  if (Array.isArray(value)) return "[" + value.map(item => pythonLiteral(item)).join(", ") + "]";
+  if (typeof value === "string") {
+    const quote = value.includes("'") && !value.includes('"') ? '"' : "'";
+    const text = value.replaceAll("\\", "\\\\").replaceAll(quote, "\\" + quote)
+      .replace(/[\p{C}\p{Z}]/gu, char => {
+        if (char === " ") return char;
+        const code = char.codePointAt(0);
+        const width = code < 256 ? 2 : code < 65536 ? 4 : 8;
+        return ({2:"\\x", 4:"\\u", 8:"\\U"})[width] + code.toString(16).padStart(width, "0");
+      });
+    return quote + text + quote;
+  }
+  if (!float) return String(value);
+  if (Object.is(value, -0)) return "-0.0";
+  if (value !== 0 && Math.abs(value) < 0.0001) return value.toExponential().replace(/e-(\d)$/, "e-0$1");
+  return Number.isInteger(value) ? value + ".0" : String(value);
+}
+
+function pythonSettings(config, notes, detailed) {
+  const floats = new Set(["fmax", "maxstep", "temperature", "dt", "initial", "friction"]);
+  if (config.length_unit === "ps") floats.add("length");
+  if (config.method !== "LBFGS") floats.add("detail");
+  if (config.ensemble === "NPT" || (config.cell && config.cell !== "fixed")) floats.add("pressure");
+  if (config.ensemble === "NPT") { floats.add("tdamp"); floats.add("pdamp"); }
+  const lines = Object.entries(config).map(([key, value]) => {
+    const entry = pythonLiteral(key) + ": " + pythonLiteral(value, floats.has(key));
+    return detailed ? "    " + entry + ",  # " + notes[key] : entry;
+  });
+  return detailed ? "C = {\n" + lines.join("\n") + "\n}" : "C = {" + lines.join(",\n ") + "}";
+}
+
+"use strict";
+
+// Each selector uses its actual option values so the popup can reuse the visible labels.
+const fieldNotes = {
+  structure: [
+    "填写计算机上运行脚本时能访问的结构文件。相对路径从 Python 脚本所在目录算起。导入核对只读本地副本。",
+    "Use a file accessible where the script runs. Relative paths start at the Python file. Inspection reads a separate local copy.",
+    "POSCAR  /  ../inputs/slab.vasp"
+  ],
+  format: {
+    auto: ["适合标准文件名。扩展名不明确时手动指定。", "Use standard filenames. Choose a format manually for ambiguous names."],
+    vasp: ["POSCAR、CONTCAR 或 .vasp。可读取 Selective Dynamics 固定标记。", "For POSCAR, CONTCAR or .vasp with optional Selective Dynamics flags."],
+    cif: ["晶体结构与晶胞。常规 CIF 不保留 VASP 固定标记。", "For crystals and cells. Standard CIF omits VASP constraints."],
+    xyz: ["普通分子坐标，无晶胞时按非周期体系计算。", "For plain coordinates. Without a cell the system is non-periodic."],
+    extxyz: ["含晶胞、周期边界或额外属性的扩展 XYZ。", "For extended XYZ with cell, periodicity or extra properties."]
+  },
+  frame: {
+    last: ["读取最终构型，适合弛豫或轨迹末态。", "Use the final geometry of a relaxation or trajectory."],
+    first: ["使用初始构型。单帧文件与末帧相同。", "Use the starting geometry. Single-frame files have one shared frame."],
+    index: ["选取多帧文件中的特定构型，按文件顺序从 1 编号。", "Pick a specific snapshot in file order, starting at 1."]
+  },
+  frame_index: ["填写正整数，不能超过文件帧数。单帧 POSCAR 填 1。", "Enter a positive integer within the frame count. Use 1 for a single POSCAR.", "3"],
+  model: [
+    "填写运行环境中的 MACE 权重文件路径。预训练、微调和自训练模型均可。相对路径以 Python 脚本所在目录为准。",
+    "Enter a MACE weight file on the execution host. Pretrained, fine-tuned and custom models use the same field. Relative paths start at the script directory.",
+    "models/mace-mh-1.model"
+  ],
+  head: [
+    "多头模型必须填写权重中实际存在的 Head 名称，区分大小写。单头模型可留空。续算时沿用原设置。",
+    "For multi-head weights, enter the exact case-sensitive head name. Leave blank for a single head. Match the original setting on resume.",
+    "MACE-MH-1 → omat_pbe"
+  ],
+  device: {
+    cpu: ["适合小体系、调试或没有 CUDA 的环境。Slurm 不申请 GPU。", "For small jobs, debugging or hosts without CUDA. Slurm requests no GPU."],
+    cuda: ["适合 GPU 上的批量计算和长轨迹。使用首张可见 GPU，需有 CUDA 版 PyTorch。", "For GPU workloads and long trajectories. Uses the first visible GPU and requires CUDA-enabled PyTorch."]
+  },
+  dtype: {
+    float32: ["单精度，适合快速筛选和常规 MD，通常节省显存。", "Single precision for screening and routine MD, usually with lower memory use."],
+    float64: ["双精度，适合检查微小能量差、严格收敛或能量漂移。计算和内存开销通常更高。", "Double precision for small energy differences, tight convergence or drift checks. Typically costs more time and memory."]
+  },
+  fixed: [
+    "核对完全固定的原子数。只统计三个方向均固定的原子。填 0 要求没有完全固定的原子，留空跳过数量核对。",
+    "Check the number of atoms fixed in all three directions. Enter 0 to require none, or leave blank to skip the count check.",
+    "8"
+  ],
+  output: [
+    "填写结果根目录。相对路径以脚本所在目录为基准。脚本按用途创建结构、表格、轨迹、日志和检查点等子目录。每次计算请用独立目录。",
+    "Choose the result root relative to the script or use an absolute path. The script creates subfolders for structures, tables, trajectories, logs and checkpoints as needed. Use a separate root per run.",
+    "./results/test-01"
+  ],
+  comments: ["勾选后在脚本开头增加单位和任务说明。取消后保留简短标题。", "Enable units and task notes in the script header. Clear for a shorter header."],
+  forces: {
+    both: ["同时检查模型预测和约束生效后的受力，适合有固定层的结构。", "Compare predictions with forces after constraints, useful for slabs with fixed layers."],
+    raw: ["保留每个原子的模型预测，用于查看固定原子受力或与同构型 DFT 比较。", "Inspect forces on fixed sites or compare with DFT at the same geometry."],
+    constrained: ["应用固定约束后的力。完全固定原子的分量为零，用于检查可动部分。", "Forces after constraints. Fully fixed atoms have zero components. Useful for checking mobile sites."]
+  },
+  stress: {
+    off: ["只计算能量和力，适合孤立分子或不提供应力的模型。", "Use energy and forces only for isolated molecules or models without stress."],
+    GPa: ["用于周期晶体的宏观应力。需支持应力的模型和有效晶胞。", "For bulk stress in a periodic cell. Requires a stress-capable model and a valid cell."],
+    "eV/A3": ["使用 ASE 的能量密度单位，适合核对原始数值。六分量依次为 xx、yy、zz、yz、xz、xy。", "ASE energy density units. Components follow xx, yy, zz, yz, xz, xy."]
+  },
+  track: ["输入从 1 开始的原子编号，用逗号或空格分隔。也可输入一个元素符号，选择该元素的所有原子。", "Enter one-based atom IDs separated by commas or spaces, or one element symbol to select all its atoms.", "1, 2   /   Cu"],
+  pairs: ["用连字符连接两个编号，多组用英文逗号隔开。编号从 1 开始，距离单位为 Å。留空关闭测距。", "Join two one-based IDs with a hyphen. Separate pairs with commas. Distances are in Å. Leave blank to skip.", "1-2, 1-3"],
+  distance: {
+    mic: ["按周期边界取最近镜像，适合跨晶胞的近邻距离。", "Use the nearest periodic image for neighbors across a cell boundary."],
+    direct: ["按文件中两点的笛卡尔坐标直接计算，适合已展开的坐标。", "Use the Cartesian coordinates as stored, useful for unwrapped positions."]
+  },
+  per_atom: ["在总势能之外输出总势能除以原子数，单位 eV/原子。适合比较相同组成的不同尺寸体系。", "Add total potential energy divided by atom count in eV/atom. Useful for different system sizes with the same composition."],
+  raw_max: ["额外报告全体原子中最大的原始合力及编号，包含固定层。", "Add the largest raw force magnitude and its atom ID, including fixed layers."],
+  csv: ["将所选原子的力分量和合力写入 tables/forces.csv。关闭时在终端打印。", "Write force components and magnitudes to tables/forces.csv. Clear to print them to the console."],
+  summary: ["保存能量、最大受力及所选距离或应力，便于批量汇总。", "Save energy, peak forces and selected distances or stress for batch analysis."],
+  extxyz: ["在 structures/ 中额外保存单帧扩展 XYZ，包含结构和计算结果。", "Save a single extended XYZ snapshot with geometry and results under structures/."],
+  save_traj: ["保存 ASE 二进制轨迹，便于读取约束和计算结果。", "Save the ASE binary trajectory with constraints and calculator results."],
+  save_xyz: ["保存可用 OVITO 打开的多帧扩展 XYZ，包含原子坐标、晶胞、周期边界和步号。", "Save a multi-frame extended XYZ for OVITO with positions, cell, periodicity and step numbers."],
+  save_xdatcar: ["以分数坐标保存 VASP 轨迹，可用 OVITO 打开。缺少完整三维周期晶胞时自动跳过。", "Save a VASP trajectory in fractional coordinates for OVITO. Skipped without a fully periodic 3D cell."],
+  method: {
+    BFGS: ["通用选择，适合中小体系和接近平衡的结构。利用历史信息估计曲率。", "General choice for small to medium systems near equilibrium. Estimates curvature from past steps."],
+    FIRE: ["适合初始受力较大或离平衡较远的结构。通过调整优化步长逐步消除大力。", "Useful for large initial forces or geometries far from equilibrium. Adjusts its step during optimization."],
+    LBFGS: ["只保存有限的更新历史，适合原子较多、内存有限的体系。", "Stores limited update history. Useful for large systems or limited memory."]
+  },
+  cell: {
+    fixed: ["只优化允许移动的原子，适合表面吸附、固定晶格的缺陷与异质结。", "Relax mobile atoms at fixed cell, useful for adsorption, defects and epitaxial interfaces."],
+    full: ["同时优化原子和晶胞形状、体积，适合周期块体。", "Relax atoms, cell shape and volume for periodic bulk materials."],
+    plane: ["仅放开面内应变。适合带真空的二维结构，需核对表面法向。", "Relax in-plane strain for 2D slabs with vacuum. Check the surface normal."],
+    custom: ["逐项选择允许变化的应变分量。至少选一项，模型须支持应力。", "Select strain components individually. Choose at least one and use a model with stress support."]
+  },
+  fmax: ["正数，单位 eV/Å。固定晶胞时用约束后的最大原子力判断收敛。变胞优化还考虑晶胞自由度。", "Positive threshold in eV/Å. Fixed-cell relaxation uses the largest constrained force. Cell relaxation also includes cell degrees of freedom.", "0.05  /  0.02  /  0.01"],
+  steps: ["正整数。达到步数上限仍未收敛时，脚本会标记未收敛的末态。", "Positive integer. If the limit is reached first, the final geometry is marked unconverged.", "500"],
+  plane: {
+    xy: ["放开 xx、yy 和 xy，适合真空沿 Z 的表面。", "Allow xx, yy and xy for vacuum along Z."],
+    xz: ["放开 xx、zz 和 xz，适合真空沿 Y 的表面。", "Allow xx, zz and xz for vacuum along Y."],
+    yz: ["放开 yy、zz 和 yz，适合真空沿 X 的表面。", "Allow yy, zz and yz for vacuum along X."]
+  },
+  maxstep: ["每轮优化的位移上限，单位 Å。若优化振荡，可尝试缩小步长。", "Maximum displacement per optimization step in Å. Reduce it if the relaxation oscillates.", "0.2  /  0.10"],
+  alpha: ["BFGS 初始 Hessian 的对角值，单位 eV/Å²。较大值通常使初始步更保守。留空使用 ASE 默认值。", "Initial BFGS Hessian diagonal in eV/Å². Larger values generally make early steps more conservative. Leave blank for the ASE default.", "70"],
+  fire_dt: ["FIRE 的初始优化步长，使用 ASE 内部单位。若初期振荡可减小。", "Initial FIRE optimizer step in internal ASE units. Reduce it for early oscillations.", "0.1"],
+  memory: ["L-BFGS 保留的历史更新次数，填正整数。较小值可降低大体系的内存占用。", "Number of L-BFGS history updates to retain. Use a positive integer. Smaller values reduce memory usage.", "100"],
+  restart: ["保存优化器内部状态，便于配合同一步结构重新启动。需保持优化器和晶胞模式一致。", "Save optimizer state for use with the matching geometry. Keep the optimizer and cell mode consistent."],
+  resume: ["从已有 MD 检查点恢复坐标、速度、随机状态和积分器。填写累计目标，保持模型、Head、设备和精度一致。", "Restore geometry, velocities, RNG and integrator from a checkpoint. Enter the cumulative target and match the original weights, head, device and precision."],
+  checkpoint: ["填写完整检查点的路径。可以选择上一个有效检查点。相对路径以脚本目录为准。", "Enter a complete checkpoint or the previous valid copy. Paths are relative to the script.", "md-out/checkpoints/checkpoint.json"],
+  ensemble: {
+    NVT: ["固定晶胞，Langevin 控温。适合指定温度下的表面扩散或含固定层的体系。", "Fixed cell with Langevin temperature control. Useful for surface diffusion or fixed layers at a target temperature."],
+    NVE: ["固定晶胞，无恒温器。适合从已平衡结构出发，检查总能量漂移。", "Fixed cell without a thermostat. Start from an equilibrated state to check total energy drift."],
+    NPT: ["MTK 同时控温和控压，适合无约束三维块体。需要应力输出，避免用于含真空的表面。", "MTK controls temperature and pressure for unconstrained 3D bulk systems. Requires stress. Avoid slabs with vacuum."]
+  },
+  temperature: ["目标热浴温度，填正数，单位 K。瞬时温度会波动。按研究条件选择。", "Target bath temperature in K. Use a positive value. Instantaneous temperature fluctuates.", "300  /  1000"],
+  dt: ["积分时间步长，单位 fs。轻元素、高温或强振动时可用较短步长，检查能量漂移。", "Time step in fs. For light atoms, high temperatures or fast vibrations, try a shorter step and check energy drift.", "1  /  0.5"],
+  length_unit: {
+    ps: ["按物理时长填写。总时长必须对应整数步。", "Specify physical duration. It must correspond to a whole number of steps."],
+    steps: ["直接指定整数步数，适合短程测试或精确控制终止步。", "Use an integer step count for short tests or precise stopping points."]
+  },
+  seed: ["输入非负整数或不超过 128 字节的文本。固定种子便于复查初速度和随机热浴。留空时每次生成预览都会随机取值。", "Use nonnegative digits or text up to 128 bytes. A fixed seed helps reproduce velocities and the random bath. Blank generates a fresh value on each preview.", "42  /  demo-01"],
+  velocity: {
+    thermal: ["按初始温度随机分配速度，适合从静态结构启动。", "Draw velocities at the initial temperature when starting from a static geometry."],
+    input: ["读取结构中的速度，适合已有初态。输入文件必须携带速度或动量。", "Use an existing initial state. The structure must contain velocities or momenta."]
+  },
+  initial: ["随机赋速的温度，单位 K。NVT 和 NPT 留空沿用目标温度，NVE 需明确填写。", "Temperature in K for random velocities. Leave blank to use the target in NVT or NPT. Required for NVE.", "300"],
+  friction: ["Langevin 热浴耦合强度，单位 fs⁻¹。常用范围 0.001–0.1。较大值阻尼更强，可能影响扩散动力学。", "Langevin coupling in fs⁻¹. A typical range is 0.001–0.1. Stronger damping may affect diffusion.", "0.01  →  100 fs"],
+  tdamp: ["MTK 恒温器的特征时间，以积分步数填写。常用起点为 100 步。", "MTK thermostat time in integration steps. A typical starting value is 100 steps.", "100  ×  1 fs = 100 fs"],
+  pdamp: ["MTK 恒压器的特征时间，以积分步数填写。较长时间使晶胞响应较慢。", "MTK barostat time in integration steps. Longer times slow the cell response.", "1000  ×  1 fs = 1 ps"],
+  log_every: ["每隔多少步记录温度、势能、动能和总能量。填正整数，末步也会记录。", "Positive step interval for temperature and potential, kinetic and total energies. The last step is recorded too.", "1"],
+  checkpoint_every: ["每隔多少步保存完整状态。检查点越密，意外中断时需要重算的步数越少。", "Steps between complete state snapshots. Shorter intervals reduce recomputation after interruption.", "1000"],
+  track_every: ["设置指定原子坐标、位移和受力的记录间隔。填写跟踪原子后启用。", "Steps between records of selected positions, displacements and forces. Enabled after selecting atoms.", "1"],
+  height: ["将跟踪原子的 Z 坐标减去参考组当帧的平均 Z 坐标。适合表面法向沿 Z 的吸附体系。", "Subtract the current mean reference Z from each tracked Z. Use for adsorption with surface normal along Z."],
+  reference_mode: {
+    indices: ["按原子编号固定参考组，适合跟踪特定局部位点。", "Use a fixed set of atom IDs to monitor a particular site."],
+    surface: ["从初始结构中选出指定元素最高的若干原子，后续沿用这些编号。", "Select the highest atoms of one element in the initial frame and keep their IDs."]
+  },
+  reference: ["填参考原子的编号，多个编号用逗号或空格分隔，从 1 开始。", "Enter one-based reference IDs separated by commas or spaces.", "1, 2, 3"],
+  surface: ["填一个元素符号，大小写与结构一致。适合按表面元素选取参考组。", "Enter one case-sensitive element symbol to select reference sites from the surface.", "Cu"],
+  count: ["选取初始 Z 坐标最高的几个同种原子。填写正整数，不能超过该元素的原子总数。", "Number of atoms with the highest initial Z for this element. Use a positive integer within the element count.", "9"],
+  save_init: ["额外导出初速度与初始化后的随机状态，用于核对不同模型的起点。", "Export initial velocities and RNG state after initialization to compare starting conditions across models."],
+  slurm: ["生成配套 run.sh，调用当前 Python 文件。适合使用 Slurm 的集群。", "Generate run.sh for the selected Python file on a Slurm cluster."],
+  job: ["队列中显示的作业名称。使用简短的英文、数字、下划线或连字符。", "Job name in the queue. Use a short name with letters, digits, underscores or hyphens.", "cu-md"],
+  partition: ["填写集群提供的分区名。留空由站点选择默认分区。GPU 任务需选支持 GPU 的分区。", "Use a partition provided by the site. Blank uses its default. Choose a GPU partition for CUDA jobs.", "gpu"],
+  cpus: ["每个任务申请的 CPU 核数，填正整数。当前脚本运行一个 Python 进程。", "CPU cores requested per task. Use a positive integer. This script runs one Python process.", "2"],
+  time: ["作业最长运行时间，填时:分:秒或天-时:分:秒。留空使用分区默认值。", "Wall time as HH:MM:SS or days-HH:MM:SS. Leave blank for the partition default.", "00:40:00  /  1-02:00:00"],
+  gpu_mode: {
+    gpus: ["适合支持 --gpus 的站点，申请一张 GPU。", "Request one GPU on sites supporting --gpus."],
+    gres: ["适合通过通用资源 GRES 管理 GPU 的站点。", "Use the generic resource interface on sites allocating GPUs through GRES."]
+  },
+  gpu_type: ["填写集群注册的 GPU 类型，留空申请任意可用型号。只填型号，数量由脚本指定。", "Enter the GPU type registered by the site. Leave blank for any available type. The script supplies the count.", "a100"],
+  memory: ["填正整数和可选单位 K、M、G 或 T。省略单位按 MiB 处理。留空使用站点默认值。", "Positive integer with optional K, M, G or T suffix. Bare values use MiB. Leave blank for the site default.", "8G"],
+  mem_mode: {
+    node: ["填写整个节点的内存总量，适合单进程任务。", "Total memory for the node, convenient for a single process."],
+    cpu: ["填写每个分配 CPU 的内存。两个 CPU 各 4G 合计 8G。", "Memory per allocated CPU. Two CPUs at 4G each request 8G total."]
+  },
+  env_mode: {
+    default: ["直接使用作业环境中的 python，适合已配置好的环境。", "Use python from the job environment when dependencies are already configured."],
+    conda: ["按环境名激活 Conda。计算节点需要可用的 Conda 命令。", "Activate a named Conda environment. The conda command must be available on the node."],
+    venv: ["指定 Linux 虚拟环境目录，脚本加载其中的 bin/activate。", "Provide a Linux virtual environment directory containing bin/activate."],
+    python: ["直接调用指定解释器，适合已知完整路径的环境。", "Call a specific interpreter when its path is known."]
+  },
+  module: ["计算节点需要先加载模块时填写模块名及版本。留空跳过模块加载。", "Enter the site module and version when required before Python setup. Leave blank to skip loading.", "python/3.11"],
+  workdir: ["填集群上的绝对目录，当前 Python 文件应放在这里。留空使用提交目录。", "Absolute cluster directory containing the Python script. Blank uses the submission directory.", "/home/user/jobs/md01"],
+  launch: {
+    python: ["在分配的节点直接启动一个 Python 进程。", "Start one Python process directly on the allocated node."],
+    srun: ["适合要求以 Slurm 作业步启动程序的集群。", "Use on sites that require a Slurm job step to launch the program."]
+  },
+  account: ["填写集群分配的项目计费账号。非必需时留空。", "Enter the project account assigned by the cluster. Leave blank when optional.", "project01"],
+  qos: ["按站点填写允许使用的服务质量名称，影响队列优先级和资源限制。", "Use an authorized site QoS name. It can affect scheduling priority and resource limits.", "normal"],
+  constraint: ["指定集群定义的节点特征。只在需要特定硬件或软件时填写。", "Request a registered node feature for specific hardware or software requirements.", "avx2"],
+  log: ["标准输出文件名。%x 表示作业名，%j 表示作业号。使用子目录时需提前创建。", "Standard output filename. %x is the job name and %j the job ID. Create any parent directory first.", "logs/%x-%j.log"],
+  error: ["单独保存标准错误。留空时与标准输出合并。使用子目录时需提前创建。", "Separate standard error log. Leave blank to combine with stdout. Create any parent directory first.", "logs/%x-%j.err"]
+};
+
+function notesFor(key) {
+  if (standalone && key === "structure") {
+    return [t("填写计算环境中的结构路径。相对路径从导出的 Python 脚本目录算起。需要核对结构时请使用 Python 版。",
+      "Enter the structure path on the execution host. Relative paths start at the exported script. Use the Python edition to inspect a file."), "POSCAR  /  ../inputs/slab.vasp"];
+  }
+  if (key === "track") {
+    const purpose = {
+      sp: t("留空输出全部原子的力。", "Leave blank to report forces for all atoms."),
+      relax: t("选中后记录坐标和位移。", "Record positions and displacements for selected atoms."),
+      md: t("选中后记录坐标、位移和原始力。", "Record positions, displacements and raw forces.")
+    };
+    const [zh, en, sample] = fieldNotes.track;
+    return [t(zh, en) + " " + purpose[task], sample];
+  }
+  if (key === "summary" && task === "md") {
+    return [t("在 metadata/ 保存模拟配置、总步数与累计时间，便于核对计算条件。", "Save settings, step count and elapsed simulation time under metadata/."), "settings.json  /  summary.json"];
+  }
+  if (key === "save_every") {
+    return task === "md"
+      ? [t("所有选中的格式共用同一保存间隔，单位为积分步。末步也会保存。", "All selected formats share the same interval in integration steps. The last step is always saved."), "5 × 1 fs = 5 fs"]
+      : [t("所有选中的格式共用同一保存间隔，单位为优化步。初态和末态均保存。", "All selected formats share the same interval in optimization steps. Initial and final geometries are saved."), "1"];
+  }
+  if (key === "pressure") {
+    return [task === "md"
+      ? t("MTK 的目标外压，单位 GPa。常压附近可用 0。正值表示压缩。", "MTK target external pressure in GPa. Use 0 near ambient pressure. Positive values indicate compression.")
+      : t("变胞优化的外压，单位 GPa。填 0 表示零外压，正值表示压缩。", "External pressure for cell relaxation in GPa. Zero means no external pressure. Positive values indicate compression."), "0  /  1.5"];
+  }
+  if (key === "length") {
+    const total = values.resume
+      ? t("填从初始时刻算起的累计目标。脚本会扣除已完成的部分。", "Enter the cumulative target from the start. Completed steps are subtracted automatically.")
+      : t("填写总模拟长度。", "Enter the total simulation length.");
+    const byTime = values.length_unit === "ps";
+    const unit = byTime ? t("时长需对应整数步。", "Duration must correspond to whole steps.") : t("步数为正整数。", "Use a positive integer.");
+    const sample = values.resume ? (byTime ? "2 ps → 3 ps (+1 ps)" : "2000 → 3000 (+1000)") :
+      (byTime ? t("10 ps ÷ 1 fs = 10000 步", "10 ps ÷ 1 fs = 10000 steps") : "10000");
+    return [total + " " + unit, sample];
+  }
+  if (key === "env") {
+    const env = {
+      conda: [t("填写计算节点已有的 Conda 环境名。", "Enter an existing Conda environment name on the node."), "mace"],
+      venv: [t("填写含 bin/activate 的虚拟环境根目录。", "Enter the virtual environment root containing bin/activate."), "/home/user/venvs/mace"],
+      python: [t("填写能导入 ASE 和 MACE 的 Python 解释器路径。", "Enter the path to a Python executable with ASE and MACE installed."), "/home/user/venvs/mace/bin/python"]
+    };
+    return env[values.env_mode];
+  }
+  if (["xx","yy","zz","xy","xz","yz"].includes(key)) {
+    const axis = key.toUpperCase();
+    return [key[0] === key[1]
+      ? t("允许沿 " + axis[0] + " 轴伸缩。关闭时固定该正应变分量。", "Allow extension and compression along " + axis[0] + ". Clear to fix this normal strain.")
+      : t("允许 " + axis + " 平面内的剪切形变。关闭时固定该剪切分量。", "Allow shear in the " + axis + " plane. Clear to fix this shear component.")];
+  }
+  if (["OMP","MKL","OPENBLAS"].includes(key)) {
+    const library = {OMP:"OpenMP", MKL:"Intel MKL", OPENBLAS:"OpenBLAS"}[key];
+    return [t("设置 " + library + " 的线程数。填正整数。单 GPU 计算可先用 1，避免多个线程池争用 CPU。", "Set the " + library + " thread count. Use a positive integer. Start with 1 for a single GPU to limit CPU contention."), "1"];
+  }
+  const [zh, en, example] = fieldNotes[key];
+  return [t(zh, en), example];
+}
+
+const popup = document.getElementById("field-help");
+let anchor = null;
+let hideTimer;
+
+function closeHelp() {
+  clearTimeout(hideTimer);
+  if (anchor) anchor.setAttribute("aria-expanded", "false");
+  anchor = null;
+  popup.hidden = true;
+}
+
+function placeHelp() {
+  if (!anchor) return;
+  const rect = anchor.getBoundingClientRect();
+  const margin = 12;
+  if (rect.bottom < 0 || rect.top > innerHeight) return closeHelp();
+  const width = popup.offsetWidth;
+  const height = popup.offsetHeight;
+  const right = rect.right + 8;
+  const fitsRight = right + width <= innerWidth - margin;
+  const left = fitsRight ? right : Math.min(rect.left, innerWidth - width - margin);
+  const below = rect.bottom + 8;
+  const top = fitsRight ? rect.top : below + height <= innerHeight - margin ? below : rect.top - height - 8;
+  popup.style.left = Math.max(margin, left) + "px";
+  popup.style.top = Math.max(margin, Math.min(top, innerHeight - height - margin)) + "px";
+}
+
+function showHelp(button, key, title, choices) {
+  clearTimeout(hideTimer);
+  if (anchor === button) return;
+  closeHelp();
+  anchor = button;
+  button.setAttribute("aria-expanded", "true");
+  popup.replaceChildren(element("strong", title));
+  if (choices) {
+    for (const [value, label] of Object.entries(choices)) {
+      const line = element("p");
+      line.append(element("b", label), t(...fieldNotes[key][value]));
+      popup.append(line);
+    }
+  } else {
+    const [description, example] = notesFor(key);
+    popup.append(element("p", description));
+    if (example) {
+      const line = element("p", "", "example");
+      line.append(element("b", t("示例", "Example")), element("code", example));
+      popup.append(line);
+    }
+  }
+  popup.hidden = false;
+  placeHelp();
+}
+
+function scheduleClose() {
+  hideTimer = setTimeout(closeHelp, 160);
+}
+
+function helpButton(key, title, choices) {
+  const button = element("button", "?", "help-button");
+  button.type = "button";
+  button.setAttribute("aria-label", t(title + "的帮助", "Help for " + title));
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", "field-help");
+  const show = () => showHelp(button, key, title, choices);
+  button.onpointerenter = event => { if (event.pointerType === "mouse") show(); };
+  button.onpointerleave = event => { if (event.pointerType === "mouse") scheduleClose(); };
+  button.onfocus = show;
+  button.onblur = closeHelp;
+  button.onclick = show;
+  return button;
+}
+
+popup.onpointerenter = () => clearTimeout(hideTimer);
+popup.onpointerleave = event => { if (event.pointerType === "mouse") scheduleClose(); };
+document.addEventListener("pointerdown", event => {
+  if (event.target !== anchor && !popup.contains(event.target)) closeHelp();
+});
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeHelp(); });
+window.addEventListener("scroll", placeHelp);
+window.addEventListener("resize", placeHelp);
+
+"use strict";
+const $ = id => document.getElementById(id);
+const standalone = typeof offlinePreview === "function";
+function preference(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; }
+  catch { return fallback; }
+}
+function remember(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch { /* Local file storage may be disabled. Keep the current session usable. */ }
+}
+let lang = preference("language", "zh");
+let theme = preference("theme", "light");
+const t = (zh, en) => lang === "zh" ? zh : en;
+const tasks = {sp: ["单点能", "Single point"], relax: ["结构弛豫", "Relaxation"], md: ["分子动力学", "Molecular dynamics"]};
+const sharedDefaults = {structure: "POSCAR", format: "auto", frame: "last", device: "cpu", dtype: "float32", output: ".", comments: true};
+const trajectoryDefaults = {save_traj: true, save_xyz: true, save_xdatcar: true};
+let shared = {...sharedDefaults};
+const defaults = {
+  sp: {forces: "both", csv: true, stress: "off", distance: "mic"},
+  relax: {...trajectoryDefaults, method: "BFGS", cell: "fixed", fmax: "0.02", maxstep: "0.2", steps: "500", plane: "xy", pressure: "0", save_every: "1"},
+  md: {...trajectoryDefaults, ensemble: "NVT", dt: "1", length_unit: "ps", velocity: "thermal", friction: "0.01", pressure: "0", tdamp: "100", pdamp: "1000", log_every: "1", save_every: "5", track_every: "1", checkpoint_every: "1000", reference_mode: "indices"},
+  slurm: {cpus: "2", gpu_mode: "gpus", mem_mode: "node", log: "%x-%j.log", env_mode: "default", launch: "python", OMP: "1", MKL: "1", OPENBLAS: "1"}
+};
+let task = "sp", tab = "python", view = "parameters", result = {}, inspected = null;
+const drafts = {};
+const expanded = new Set();
+const sharedKeys = new Set([...Object.keys(shared), "frame_index", "fixed", "model", "head"]);
+let values;
+function reset() {
+  drafts[task] = {...defaults[task], ...defaults.slurm, job: "mlip-" + task};
+  values = {...shared, ...drafts[task]};
+  inspected = null;
+  tab = "python";
+  expanded.clear();
+  draw();
+}
+
+function element(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function button(label, active, click) {
+  const node = element("button", label);
+  node.type = "button";
+  node.setAttribute("aria-pressed", active);
+  node.onclick = click;
+  return node;
+}
+function group(title, id) {
+  const wrapper = element(id ? "details" : "div", "", "group");
+  if (id) {
+    wrapper.open = expanded.has(id);
+    wrapper.ontoggle = () => wrapper.open ? expanded.add(id) : expanded.delete(id);
+  }
+  const grid = element("div", "", "grid");
+  wrapper.append(element(id ? "summary" : "h2", title), grid);
+  $("form").append(wrapper);
+  return grid;
+}
+function field(grid, key, title, options = {}) {
+  const wrapper = element("div", "", options.wide ? "wide" : "");
+  const caption = element("div", "", "field-caption");
+  const label = element("label", title);
+  label.htmlFor = key;
+  const help = helpButton(key, title, options.choices);
+  caption.append(label, help);
+  wrapper.append(caption);
+  const input = element(options.choices ? "select" : "input");
+  input.id = key;
+  if (options.choices) {
+    for (const [value, name] of Object.entries(options.choices)) input.add(new Option(name, value));
+  } else {
+    input.type = options.type || "text";
+    input.placeholder = options.placeholder || "";
+    if (input.type === "number") input.step = "any";
+  }
+  input.value = values[key] ?? "";
+  if (input.type === "checkbox") {
+    input.checked = !!values[key];
+    label.prepend(input);
+  } else wrapper.append(input);
+  const update = () => {
+    const value = input.type === "checkbox" ? input.checked : input.value;
+    values[key] = value;
+    (sharedKeys.has(key) ? shared : drafts[task])[key] = value;
+    if (["format","frame","frame_index"].includes(key)) inspected = null;
+    if (key === "temperature" && $("initial")) $("initial").placeholder = value;
+    if (key === "track" && $("track_every")) $("track_every").disabled = !value;
+    if (options.redraw) draw();
+    else refresh();
+  };
+  input.oninput = update;
+  if (options.hint) wrapper.append(element("div", options.hint, "hint"));
+  grid.append(wrapper);
+  return wrapper;
+}
+const select = (g,k,title,choices,redraw=false,wide=false) => field(g,k,title,{choices,redraw,wide});
+const num = (g,k,title,placeholder="") => field(g,k,title,{type:"number",placeholder});
+const check = (g,k,title,redraw=false) => field(g,k,title,{type:"checkbox",redraw});
+const note = (g,text) => g.append(element("p",text,"note"));
+const wide = (g,k,title,placeholder="") => field(g,k,title,{wide:true,placeholder});
+
+function structure(g) {
+  const path = wide(g,"structure",t("结构文件路径","Structure path"));
+  if (!standalone) addInspection(g, path);
+  select(g,"format",t("格式","Format"),{auto:t("自动识别","Auto"),vasp:"VASP",cif:"CIF",xyz:"XYZ",extxyz:"extXYZ"},true);
+  select(g,"frame",t("结构帧","Frame"),{last:t("末帧","Last"),first:t("首帧","First"),index:t("指定帧","Index")},true);
+  if (values.frame === "index") num(g,"frame_index",t("帧号（从 1 开始）","Frame number (1-based)"));
+  const box = element("div","","note");
+  box.id = "inspection";
+  g.append(box);
+  showInspection();
+}
+function addInspection(g, path) {
+  const inspect = element("button",t("导入核对","Inspect file"));
+  inspect.id = "inspect";
+  inspect.type = "button";
+  const file = element("input");
+  file.type = "file";
+  file.hidden = true;
+  inspect.onclick = () => file.click();
+  path.prepend(inspect);
+  g.append(file);
+  file.onchange = async () => {
+    const source = file.files[0];
+    if (!source) return;
+    const box = $("inspection");
+    box.textContent = t("读取中…","Reading…");
+    try {
+      const data = await request("/inspect", {name:source.name, text:await source.text(),
+        format:values.format, frame:values.frame, frame_index:values.frame_index});
+      inspected = {name:source.name, data};
+      showInspection();
+    } catch {
+      inspected = null;
+      box.textContent = t("无法读取，请检查文件格式和帧号。","Check the file format and frame number.");
+      box.classList.add("bad");
+    }
+    file.value = "";
+  };
+}
+function showInspection() {
+  const box = $("inspection");
+  if (!box) return;
+  box.classList.remove("bad");
+  const a = inspected?.data;
+  const fmt = values.format;
+  const warn = fmt === "cif" || (fmt === "auto" && /\.cif$/i.test(values.structure))
+    ? t("常规 CIF 不保留 VASP 固定标记。","Standard CIF omits VASP constraints.")
+    : fmt === "xyz" || (fmt === "auto" && /\.xyz$/i.test(values.structure))
+      ? t("普通 XYZ 无晶胞时按非周期体系处理。","Plain XYZ without a cell is non-periodic.") : "";
+  if (!a) {
+    box.textContent = warn || t("运行时读取结构及固定约束。","Structure and constraints are read at runtime.");
+    return;
+  }
+  const elements = Object.entries(a.elements).map(([k,v]) => k+" × "+v).join("  ·  ");
+  const cell = a.cell.map(row => row.map(n => n.toFixed(3)).join("  ")).join("\n");
+  const fixed = a.fixed.length, partial = a.partial.length;
+  box.textContent = inspected.name + "  ·  " + elements + "\n" +
+    t("固定 "+fixed+"  ·  部分固定 "+partial+"  ·  自由 "+(a.total-fixed-partial),
+      fixed+" fixed  ·  "+partial+" partial  ·  "+(a.total-fixed-partial)+" free") +
+    "\n" + t("晶胞 (Å)","Cell (Å)") + "  ·  PBC " + a.pbc.map(x => x?"T":"F").join(" ") +
+    "\n" + cell + "\n" + (a.format === "cif" ? t("常规 CIF 不保留 VASP 固定标记。","Standard CIF omits VASP constraints.") :
+      a.format === "xyz" ? t("无晶胞，按非周期体系处理。","No cell. Non-periodic system.") :
+      (!fixed && !partial ? t("未检测到固定约束。","No fixed atoms detected.") : "")) +
+    "\n" + t("仅核对本地文件，脚本使用上方路径。","Preview only. The script uses the path above.");
+}
+
+function singlePoint() {
+  const g = group(t("能量与受力","Energy and forces"));
+  select(g,"forces",t("原子力","Forces"),{both:t("原始力 + 约束后力","Raw + constrained"),raw:t("原始力","Raw"),constrained:t("约束后力","Constrained")});
+  select(g,"stress",t("应力","Stress"),{off:t("关闭","Off"),GPa:"GPa","eV/A3":"eV/Å³"});
+  wide(g,"track",t("关注原子 · 编号或元素","Atoms · IDs or element"),"1, 2 / Cu");
+  const extra = group(t("原子间距与输出","Distances and output"),"output");
+  wide(extra,"pairs",t("原子对 · 留空关闭","Atom pairs · optional"),"1-2, 3-4");
+  select(extra,"distance",t("距离算法","Distance"),{mic:t("最小镜像","Minimum image"),direct:t("直接距离","Direct")},false,true);
+  check(extra,"per_atom",t("每原子平均势能","Energy per atom"));
+  check(extra,"raw_max",t("最大原始力","Maximum raw force"));
+  check(extra,"csv","forces.csv");
+  check(extra,"summary","summary.json");
+  check(extra,"extxyz","sp.extxyz");
+}
+function trajectoryOptions(grid) {
+  note(grid, t("轨迹文件", "Trajectories") + " · trajectories/" + task + "/");
+  const formats = element("div", "", "checklist");
+  grid.append(formats);
+  check(formats, "save_traj", "ASE .traj");
+  check(formats, "save_xyz", "OVITO .xyz");
+  check(formats, "save_xdatcar", "XDATCAR");
+}
+function relaxation() {
+  const g = group(t("优化参数","Optimization"));
+  select(g,"method",t("优化器","Optimizer"),{BFGS:"BFGS",FIRE:"FIRE",LBFGS:"L-BFGS"},true);
+  select(g,"cell",t("晶胞模式","Cell mode"),{fixed:t("固定晶胞","Fixed"),full:t("全晶胞","Full"),plane:t("面内","In-plane"),custom:t("自定义","Custom")},true);
+  num(g,"fmax",t("受力阈值 (eV/Å)","Force threshold (eV/Å)"));
+  num(g,"steps",t("最大步数","Max steps"));
+  if (values.cell === "plane") select(g,"plane",t("平面","Plane"),{xy:"XY",xz:"XZ",yz:"YZ"});
+  if (values.cell === "custom") {
+    const axes = element("div","","checklist");
+    g.append(axes);
+    for (const axis of ["xx","yy","zz","yz","xz","xy"]) check(axes,axis,axis);
+  }
+  if (values.cell !== "fixed") {
+    num(g,"pressure",t("外压 (GPa)","Pressure (GPa)"));
+    note(g,t("变胞需要应力输出。固定原子会随晶格形变。","Cell relaxation requires stress. Fixed atoms follow cell deformation."));
+  }
+  const extra = group(t("优化器与输出","Optimizer and output"),"output");
+  num(extra,"maxstep",t("单步最大位移 (Å)","Max displacement (Å)"));
+  if (values.method === "BFGS") num(extra,"alpha",t("初始曲率","Initial curvature"),"70");
+  if (values.method === "FIRE") num(extra,"fire_dt",t("初始步长","Initial step"),"0.1");
+  if (values.method === "LBFGS") num(extra,"memory",t("历史长度","History length"),"100");
+  num(extra,"save_every",t("轨迹间隔 · 步","Trajectory interval"));
+  trajectoryOptions(extra);
+  wide(extra,"track",t("跟踪原子 · 编号或元素","Track atoms · IDs or element"),"1 / Cu");
+  check(extra,"restart",t("优化器重启文件","Optimizer restart"));
+  check(extra,"extxyz","relax.extxyz");
+}
+function dynamics() {
+  const g = group(t("动力学参数","Dynamics"));
+  const mode = values.ensemble;
+  if (!values.resume) {
+    select(g,"ensemble",t("系综与算法","Ensemble"),{NVT:"NVT · Langevin",NVE:"NVE · Verlet",NPT:"NPT · MTK"},true,true);
+    if (mode !== "NVE") num(g,"temperature",t("目标温度 (K)","Temperature (K)"));
+    num(g,"dt",t("时间步长 (fs)","Time step (fs)"));
+  }
+  select(g,"length_unit",t("长度单位","Length unit"),{ps:"ps",steps:t("步数","Steps")},true);
+  num(g,"length",values.length_unit === "ps" ? t("总时长 (ps)","Total time (ps)") : t("总步数","Total steps"));
+  const length = element("p","","note");
+  length.id = "duration";
+  g.append(length);
+  if (values.resume) {
+    note(g,t("填写累计目标，运行时从检查点恢复原参数与积分器状态。","Enter the cumulative target. The script restores parameters and integrator state."));
+    trajectoryOptions(g);
+    return;
+  }
+  if (mode === "NPT") {
+    num(g,"pressure",t("目标压力 (GPa)","Pressure (GPa)"));
+    note(g,t("MTK 需要无固定约束的三维周期晶胞与应力输出。","MTK requires an unconstrained 3D periodic cell and stress."));
+  }
+  wide(g,"seed",t("随机种子","Random seed"),t("留空自动生成","Automatic if blank"));
+  const extra = group(t("初速度与控温","Velocities and thermostat"),"thermal");
+  select(extra,"velocity",t("初速度","Velocities"),{thermal:"Maxwell–Boltzmann",input:t("读取结构文件","From structure")},true,true);
+  if (values.velocity === "thermal") num(extra,"initial",t("初始温度 (K)","Initial temperature (K)"),mode === "NVE" ? "" : values.temperature);
+  if (mode === "NVT") num(extra,"friction",t("摩擦系数 (fs⁻¹)","Friction (fs⁻¹)"));
+  if (mode === "NPT") {
+    num(extra,"tdamp",t("控温时间 · 步","Thermostat · steps"));
+    num(extra,"pdamp",t("控压时间 · 步","Barostat · steps"));
+  }
+  const out = group(t("轨迹、检查点与输出","Trajectory, checkpoints and output"),"output");
+  num(out,"log_every",t("热力学记录 · 步","Log interval"));
+  num(out,"save_every",t("全原子轨迹 · 步","Trajectory interval"));
+  num(out,"checkpoint_every",t("检查点 · 步","Checkpoint interval"));
+  num(out,"track_every",t("跟踪间隔 · 步","Tracking interval"));
+  $("track_every").disabled = !values.track;
+  trajectoryOptions(out);
+  wide(out,"track",t("跟踪原子 · 编号或元素","Track atoms · IDs or element"),"1 / Cu");
+  check(out,"height",t("记录参考高度","Record height"),true);
+  if (values.height) {
+    select(out,"reference_mode",t("参考组","Reference"),{indices:t("指定编号","Atom IDs"),surface:t("表层元素","Top layer")},true,true);
+    if (values.reference_mode === "indices") wide(out,"reference",t("参考原子编号","Reference IDs"),"1, 2, 3");
+    else {
+      field(out,"surface",t("元素","Element"),{placeholder:"Cu"});
+      num(out,"count",t("表层原子数","Atom count"));
+    }
+  }
+  check(out,"save_init",t("初速度与随机状态","Initial velocities and RNG"));
+  check(out,"summary",t("参数与摘要","Settings and summary"));
+}
+function slurm() {
+  const g = group("Slurm · run.sh","slurm");
+  check(g,"slurm",t("生成提交脚本","Generate Slurm script"),true);
+  if (!values.slurm) return;
+  field(g,"job",t("作业名","Job name"));
+  field(g,"partition",t("分区","Partition"));
+  num(g,"cpus",t("CPU 核数","CPU cores"));
+  field(g,"time",t("时限","Time limit"),{placeholder:"HH:MM:SS"});
+  if (values.device === "cuda") {
+    select(g,"gpu_mode",t("单 GPU 申请","One GPU"),{gpus:"--gpus",gres:"--gres"});
+    field(g,"gpu_type",t("GPU 类型","GPU type"));
+  }
+  field(g,"memory",t("内存","Memory"),{placeholder:"8G"});
+  select(g,"mem_mode",t("内存单位","Memory per"),{node:t("每节点","Node"),cpu:t("每 CPU","CPU")});
+  select(g,"env_mode",t("Python 环境","Python environment"),{default:t("当前 Python","Current Python"),conda:"Conda",venv:"venv",python:t("解释器路径","Executable")},true,true);
+  if (values.env_mode !== "default") wide(g,"env",values.env_mode === "conda" ? t("环境名","Environment name") : t("路径","Path"));
+  wide(g,"module",t("模块名称","Module name"));
+  wide(g,"workdir",t("工作目录","Working directory"),t("提交目录","Submission directory"));
+  select(g,"launch",t("启动方式","Launch"),{python:"Python",srun:"srun"});
+  field(g,"account",t("账号","Account"));
+  field(g,"qos","QOS");
+  field(g,"constraint",t("节点约束","Constraint"));
+  wide(g,"log",t("标准输出","Standard output"));
+  wide(g,"error",t("错误日志","Standard error"),t("合并到标准输出","Combined with stdout"));
+  for (const name of ["OMP","MKL","OPENBLAS"]) num(g,name,name+" "+t("线程","threads"));
+}
+
+function draw() {
+  closeHelp();
+  document.documentElement.lang = t("zh-CN","en");
+  document.documentElement.dataset.theme = theme;
+  if (standalone) showPythonGuide();
+  $("language").textContent = t("EN","中文");
+  $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
+  $("title").textContent = t("计算参数","Parameters");
+  $("reset").textContent = t("重置","Reset");
+  $("copy").textContent = t("复制","Copy");
+  $("download").textContent = t("下载","Download");
+  $("tasks").replaceChildren(...Object.keys(tasks).map(key => button(t(...tasks[key]),task === key, () => {
+    task = key;
+    drafts[task] ??= {...defaults[task], ...defaults.slurm, job: "mlip-" + task};
+    values = {...shared, ...drafts[task]};
+    tab = "python";
+    view = "parameters";
+    draw();
+  })));
+  const form = $("form");
+  form.replaceChildren();
+  const common = group(t("结构与模型","Structure and model"));
+  if (task === "md") check(common,"resume",t("从检查点续算","Resume checkpoint"),true);
+  if (values.resume) wide(common,"checkpoint",t("检查点路径","Checkpoint path"),"md-out/checkpoints/checkpoint.json");
+  else structure(common);
+  wide(common,"model",t("模型权重路径","Model weights"),"models/mace.model");
+  field(common,"head",t("模型头","Head"),{placeholder:t("可选","Optional")});
+  select(common,"device",t("设备","Device"),{cpu:"CPU",cuda:"CUDA"},true);
+  select(common,"dtype",t("精度","Precision"),{float32:"FP32",float64:"FP64"});
+  if (!values.resume) num(common,"fixed",t("预期固定原子数","Expected fixed atoms"),t("可选","Optional"));
+  if (task === "sp") singlePoint();
+  if (task === "relax") relaxation();
+  if (task === "md") dynamics();
+  const extra = group(t("目录与脚本注释","Directory and comments"),"directory");
+  wide(extra,"output",t("输出目录","Output directory"));
+  check(extra,"comments",t("详细注释","Detailed comments"));
+  slurm();
+  if (!values.slurm) tab = "python";
+  drawView();
+  refresh();
+}
+function drawView() {
+  document.querySelector("main").dataset.view = view;
+  $("mobile").replaceChildren(...["parameters","preview"].map(k => button(
+    k === "parameters" ? t("参数","Parameters") : t("预览","Preview"), k === view, () => {
+      view = k;
+      drawView();
+    })));
+  const tabs = [button(task+".py", tab === "python", () => { tab = "python"; showCode(); drawView(); })];
+  if (values.slurm) tabs.push(button("run.sh", tab === "slurm", () => { tab = "slurm"; showCode(); drawView(); }));
+  $("tabs").replaceChildren(...tabs);
+}
+async function request(url, data) {
+  if (standalone && url === "/preview") return offlinePreview(data);
+  const response = await fetch(url, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if (!response.ok) throw new Error(response.status);
+  return response.json();
+}
+function duration() {
+  const box = $("duration");
+  if (!box || values.resume) return;
+  const dt = +values.dt, len = +values.length;
+  if (!(dt > 0 && len > 0)) return box.textContent = "";
+  const steps = values.length_unit === "ps" ? len * 1000 / dt : len;
+  if (Math.abs(steps-Math.round(steps)) > 1e-8) {
+    box.textContent = t("请选择整步数","Choose whole steps") + " · " + Math.floor(steps) + " / " + Math.ceil(steps);
+  } else {
+    box.textContent = Math.round(steps).toLocaleString("en-US") + t(" 步"," steps") + "  ·  " + Number((steps*dt/1000).toPrecision(10)) + " ps";
+  }
+}
+let sequence = 0, timer;
+function refresh() {
+  duration();
+  showInspection();
+  const id = ++sequence;
+  clearTimeout(timer);
+  result = {};
+  showCode();
+  for (const el of document.querySelectorAll(".error")) el.remove();
+  for (const el of document.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+  timer = setTimeout(async () => {
+    try {
+      const data = await request("/preview", {...values,task,lang});
+      if (id !== sequence) return;
+      result = data;
+      for (const item of Object.values(result)) {
+        if (!item.field) continue;
+        const target = $(item.field);
+        if (!target) continue;
+        target.setAttribute("aria-invalid","true");
+        const message = item.reason === "required" ? t("请填写此项","Required") :
+          item.reason === "axis" ? t("至少选择一个分量","Select a component") :
+          item.reason === "fraction" ? t("请调整时长或步长","Adjust time or step size") :
+          t("请检查格式或数值","Check the format or value");
+        target.parentElement.append(element("div",message,"error"));
+      }
+    } catch {
+      if (id !== sequence) return;
+      result = {python:{offline:true},slurm:{offline:true}};
+    }
+    showCode();
+  },120);
+}
+function showCode() {
+  const item = result[tab];
+  const code = $("code");
+  const text = item?.text;
+  $("copy").disabled = $("download").disabled = !text;
+  $("status").className = text ? "ready" : "";
+  $("status").textContent = text ? t("脚本已就绪","Ready") : item ? t("请检查参数","Check parameters") : t("生成中…","Generating…");
+  $("lines").textContent = text ? (text.split("\n").length - 1) + t(" 行"," lines") : "";
+  code.classList.toggle("empty",!text);
+  if (!text) {
+    const field = item?.field && $(item.field);
+    code.textContent = item?.offline ? t("本地服务不可用，请重新启动。","Restart the local server.") :
+      field ? field.labels[0].textContent + " · " + field.parentElement.querySelector(".error").textContent : "";
+    if (field) {
+      const link = element("button",t("定位参数","Go to field"));
+      link.onclick = () => {
+        view = "parameters";
+        drawView();
+        const details = field.closest("details");
+        if (details) details.open = true;
+        field.focus();
+      };
+      code.append("\n\n",link);
+    }
+    return;
+  }
+  const lines = document.createDocumentFragment();
+  for (const line of text.trimEnd().split("\n")) {
+    const row = element("span","","line");
+    const pattern = /#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:from|import|if|else|elif|for|in|def|as|with|raise|return|True|False|None|and|or|not|is)\b|\b\d+(?:\.\d+)?\b/g;
+    let offset = 0;
+    for (const part of line.matchAll(pattern)) {
+      const token = part[0];
+      row.append(line.slice(offset,part.index));
+      row.append(element("span",token,token.startsWith("#") ? "comment" : /^[\"']/.test(token) ? "string" : /^\d/.test(token) ? "number" : "keyword"));
+      offset = part.index + token.length;
+    }
+    row.append(line.slice(offset),"\n");
+    lines.append(row);
+  }
+  code.replaceChildren(lines);
+}
+function filename() { return tab === "slurm" ? "run.sh" : task+".py"; }
+$("copy").onclick = async () => {
+  const name = filename();
+  try {
+    await navigator.clipboard.writeText(result[tab].text);
+    $("status").textContent = t("已复制 ","Copied ") + name;
+  } catch {
+    const selection = window.getSelection();
+    selection.selectAllChildren($("code"));
+    const shortcut = /Mac/.test(navigator.platform) ? "⌘C" : "Ctrl+C";
+    $("status").textContent = t("已选中，按 "+shortcut+" 复制","Selected. Press "+shortcut+" to copy.");
+  }
+};
+$("download").onclick = () => {
+  const link = element("a");
+  link.download = filename();
+  link.href = URL.createObjectURL(new Blob([result[tab].text],{type:"text/plain;charset=utf-8"}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+};
+$("language").onclick = () => {
+  lang = t("en","zh");
+  remember("language", lang);
+  draw();
+};
+$("theme").onclick = () => {
+  theme = theme === "light" ? "dark" : "light";
+  remember("theme", theme);
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
+};
+$("reset").onclick = () => {
+  shared = {...sharedDefaults};
+  reset();
+};
+$("form").onsubmit = event => event.preventDefault();
+reset();
+</script>
+</body>
+</html>

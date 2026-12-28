@@ -1,7 +1,16 @@
 "use strict";
 const $ = id => document.getElementById(id);
-let lang = localStorage.language || "zh";
-let theme = localStorage.theme || "light";
+const standalone = typeof offlinePreview === "function";
+function preference(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; }
+  catch { return fallback; }
+}
+function remember(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch { /* Local file storage may be disabled. Keep the current session usable. */ }
+}
+let lang = preference("language", "zh");
+let theme = preference("theme", "light");
 const t = (zh, en) => lang === "zh" ? zh : en;
 const tasks = {sp: ["单点能", "Single point"], relax: ["结构弛豫", "Relaxation"], md: ["分子动力学", "Molecular dynamics"]};
 const sharedDefaults = {structure: "POSCAR", format: "auto", frame: "last", device: "cpu", dtype: "float32", output: ".", comments: true};
@@ -96,6 +105,16 @@ const wide = (g,k,title,placeholder="") => field(g,k,title,{wide:true,placeholde
 
 function structure(g) {
   const path = wide(g,"structure",t("结构文件路径","Structure path"));
+  if (!standalone) addInspection(g, path);
+  select(g,"format",t("格式","Format"),{auto:t("自动识别","Auto"),vasp:"VASP",cif:"CIF",xyz:"XYZ",extxyz:"extXYZ"},true);
+  select(g,"frame",t("结构帧","Frame"),{last:t("末帧","Last"),first:t("首帧","First"),index:t("指定帧","Index")},true);
+  if (values.frame === "index") num(g,"frame_index",t("帧号（从 1 开始）","Frame number (1-based)"));
+  const box = element("div","","note");
+  box.id = "inspection";
+  g.append(box);
+  showInspection();
+}
+function addInspection(g, path) {
   const inspect = element("button",t("导入核对","Inspect file"));
   inspect.id = "inspect";
   inspect.type = "button";
@@ -122,13 +141,6 @@ function structure(g) {
     }
     file.value = "";
   };
-  select(g,"format",t("格式","Format"),{auto:t("自动识别","Auto"),vasp:"VASP",cif:"CIF",xyz:"XYZ",extxyz:"extXYZ"},true);
-  select(g,"frame",t("结构帧","Frame"),{last:t("末帧","Last"),first:t("首帧","First"),index:t("指定帧","Index")},true);
-  if (values.frame === "index") num(g,"frame_index",t("帧号（从 1 开始）","Frame number (1-based)"));
-  const box = element("div","","note");
-  box.id = "inspection";
-  g.append(box);
-  showInspection();
 }
 function showInspection() {
   const box = $("inspection");
@@ -288,6 +300,7 @@ function draw() {
   closeHelp();
   document.documentElement.lang = t("zh-CN","en");
   document.documentElement.dataset.theme = theme;
+  if (standalone) showPythonGuide();
   $("language").textContent = t("EN","中文");
   $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
   $("title").textContent = t("计算参数","Parameters");
@@ -336,6 +349,7 @@ function drawView() {
   $("tabs").replaceChildren(...tabs);
 }
 async function request(url, data) {
+  if (standalone && url === "/preview") return offlinePreview(data);
   const response = await fetch(url, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
   if (!response.ok) throw new Error(response.status);
   return response.json();
@@ -436,7 +450,8 @@ $("copy").onclick = async () => {
   } catch {
     const selection = window.getSelection();
     selection.selectAllChildren($("code"));
-    $("status").textContent = t("已选中，按 Ctrl+C 复制","Selected. Press Ctrl+C to copy.");
+    const shortcut = /Mac/.test(navigator.platform) ? "⌘C" : "Ctrl+C";
+    $("status").textContent = t("已选中，按 "+shortcut+" 复制","Selected. Press "+shortcut+" to copy.");
   }
 };
 $("download").onclick = () => {
@@ -447,11 +462,13 @@ $("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href),1000);
 };
 $("language").onclick = () => {
-  lang = localStorage.language = t("en","zh");
+  lang = t("en","zh");
+  remember("language", lang);
   draw();
 };
 $("theme").onclick = () => {
-  theme = localStorage.theme = theme === "light" ? "dark" : "light";
+  theme = theme === "light" ? "dark" : "light";
+  remember("theme", theme);
   document.documentElement.dataset.theme = theme;
   $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
 };

@@ -16,6 +16,7 @@ from ase.io import read, write
 
 from mlip_web.__main__ import inspect_structure
 from mlip_web.generator import previews, render, slurm
+from tools.build_html import build
 
 STUB = """
 from ase.calculators.lj import LennardJones
@@ -27,6 +28,10 @@ class MACECalculator(LennardJones):
 
 
 class ScriptDocumentation(unittest.TestCase):
+    def test_standalone_release_matches_sources(self):
+        html = Path(__file__).resolve().parents[1] / "MLIP-web.html"
+        self.assertEqual(html.read_text(encoding="utf-8"), build(), "Run python -m tools.build_html")
+
     def test_each_python_parameter_has_a_localized_comment(self):
         cases = [
             dict(task="sp", pairs="1-2", stress="GPa"),

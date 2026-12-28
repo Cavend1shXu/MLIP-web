@@ -168,16 +168,21 @@ def render(data):
                     if not re.fullmatch("[A-Z][a-z]?", element):
                         raise InvalidField("surface")
                     config["reference"] = [element, number("count", integer=True)]
+    detailed = flag("comments", True)
+    return (script_header(task, lang, detailed) + python_settings(task, config, lang, detailed)
+            + "\n\n" + script_body(task))
+
+
+def script_header(task, lang, detailed):
     labels = {"sp": ("单点能", "Single point"), "relax": ("结构弛豫", "Relaxation"),
               "md": ("分子动力学", "Molecular dynamics")}
     title = labels[task][lang == "en"]
     header = f"# {title} | ASE + MACE\n"
-    if flag("comments", True):
+    if detailed:
         header += ("# 路径相对于脚本目录。原子编号从 1 开始，力的单位为 eV/Å。\n"
                    "# 时间单位 fs，温度 K，压力 GPa，能量 eV。\n" if lang == "zh" else
                    "# Paths are relative to this script. Atom IDs start at 1. Forces use eV/Å.\n"
                    "# Time: fs, temperature: K, pressure: GPa, energy: eV.\n")
-    if flag("comments", True):
         notes = {
             "sp": ("# 原始力保留固定原子的受力。约束后力用于最大可动力统计。\n"
                    "# 最小镜像距离只沿周期方向折回。应力按 xx yy zz yz xz xy 输出。",
@@ -193,8 +198,11 @@ def render(data):
                    "# Intervals count steps. Height uses the current mean Z of the initial reference group.")
         }
         header += notes[task][lang == "en"] + "\n"
-    code = header + python_settings(config, lang, flag("comments", True)) + "\n\n"
-    code += read_template("common") + "\n"
+    return header
+
+
+def script_body(task):
+    code = read_template("common") + "\n"
     if task != "sp":
         code += read_template("trajectories") + "\n\n"
     code += read_template(task)

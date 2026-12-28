@@ -2,17 +2,38 @@
 
 [English](README.md) | **简体中文**
 
-[快速启动](#快速启动) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [输出文件](#输出文件) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查)
+[快速开始](#快速开始) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [输出文件](#输出文件) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查) · [ASE 与 MACE](#ase-与-mace)
 
-MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可以在 WebUI 中填写参数，也可以让 AI Agent 使用仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md)，或直接通过命令行生成文件。三种方式共用参数校验和脚本模板。
+MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可以使用离线 HTML、Python WebUI、仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md) 或命令行生成文件。
 
 支持单点能、结构弛豫和机器学习分子动力学（MLMD）。界面提供中英文、深浅主题和逐项参数帮助。生成脚本只需要结构和模型的路径。计算由你在自己的 Python 环境中运行，集群作业由你自行提交。
 
-![中文浅色界面，左侧显示铜晶体的元素、晶胞和约束，右侧预览带注释的 sp.py](docs/images/copper-sp-zh.png)
+## 快速开始
 
-## 快速启动
+### 离线 HTML 版 · 双击打开
 
-下载或克隆仓库，用 **Python 3.11 或更新版本**启动。首次使用时，以下命令在仓库根目录执行。
+1. 从 GitHub Release 的附件中下载 **`MLIP-web.html`**，也可以直接保存仓库中的[单文件网页](MLIP-web.html)。双击用现代浏览器打开，离线即可使用，无需安装。
+2. 选择「单点能」，在结构路径和模型权重路径中分别填入示例值 `POSCAR` 和 `models/mace.model`，查看右侧预览。实际文件可以放在另一台计算机上。
+3. 点击「下载」保存 `sp.py`。需要 Slurm 时，勾选「生成提交脚本」，切换至 `run.sh` 标签下载。浏览器限制剪贴板访问时，可直接下载或手动复制已选中的文本。
+
+两版均支持四种脚本、双语注释、多格式轨迹和 MD 检查点续算，共用脚本模板。HTML 版在浏览器内生成脚本，结构路径由用户填写。需要导入核对时，**推荐使用 Python 后端版**。点击离线网页标题下方的链接即可查看安装说明。
+
+| 功能 | 离线 HTML 版 | Python 后端版 |
+| --- | --- | --- |
+| 生成脚本 | 只需浏览器 | WebUI 需要 Python 3.11 或更新版本和 ASE |
+| 核对结构 | 手动填写路径和格式 | 「导入核对」通过 ASE 检查元素、晶胞、周期边界和约束 |
+| 自动化 | 浏览器交互 | JSON 命令行和仓库内的 Agent 技能 |
+
+### Python 后端版 · 推荐用于结构核对
+
+从 Release 下载 `.whl` 安装包，在下载目录执行以下命令。也可以下载或克隆仓库，用启动脚本打开。
+
+```sh
+python -m pip install mlip_web-0.1.0-py3-none-any.whl
+python -m mlip_web
+```
+
+以下命令在仓库根目录执行。
 
 | 系统 | 启动方式 |
 | --- | --- |
@@ -34,6 +55,8 @@ mlip-web
 也可在已安装的环境中执行 `python -m mlip_web`。
 
 </details>
+
+![中文浅色界面，左侧显示铜晶体的元素、晶胞和约束，右侧预览带注释的 sp.py](docs/images/copper-sp-zh.png)
 
 ## AI Agent 技能
 
@@ -69,7 +92,7 @@ python -m mlip_web.generate jobs/request.json --dest jobs/cu-sp
 
 1. 在顶部选择**单点能**、**结构弛豫**或**分子动力学**。右上角切换语言和主题。悬停、聚焦或点击参数旁的 `?` 可查看单位、示例及选项说明。
 2. 填写**结构文件路径**和**模型权重路径**。相对路径以导出的 Python 文件所在目录为准。多头模型需要填写对应的 Head，单头模型可留空。
-3. 可选**导入核对**，检查元素、晶胞、周期边界和固定原子数量。本地副本只用于核对，脚本仍使用上方填写的路径。若结构只在集群上，直接填写运行时路径即可。
+3. Python 版可选**导入核对**，检查元素、晶胞、周期边界和固定原子数量。本地副本只用于核对，脚本仍使用上方填写的路径。使用 HTML 版或结构只在集群上时，直接填写运行时路径即可。
 4. 设置计算参数。在**目录与脚本注释**中指定输出目录。默认启用详细注释，下载后可在脚本顶部的 `C` 字典中逐项修改。
 5. 核对右侧预览，单独复制或下载当前脚本。启用 **Slurm · run.sh** 后，切换标签分别导出 Python 脚本和 `run.sh`。每个脚本的参数独立检查。
 
@@ -95,7 +118,7 @@ python -m mlip_web.generate jobs/request.json --dest jobs/cu-sp
 
 ## 铜晶体示例
 
-用一个理想的面心立方铜晶体练习生成四个文件。只需 ASE 就能完成结构生成、核对和脚本导出。示例参数用于演示操作，运行计算时请按模型和硬件调整。
+用一个理想的面心立方铜晶体练习生成四个文件。仅体验离线生成时，可跳过第 1 步，直接填入第 2 步的示例路径。如果打算运行计算，先用 ASE 生成结构。
 
 ### 1. 生成结构并核对
 
@@ -107,7 +130,7 @@ python examples/copper/make_structure.py
 
 若启动器创建了 `.venv`，Windows 用 `.\.venv\Scripts\python.exe`，Linux / macOS 用 `.venv/bin/python` 替换上述 `python`。脚本在 `examples/copper/` 下创建 `POSCAR`，已有同名文件时会停止以保留原文件。
 
-在「导入核对」中选择该文件。应看到 **Cu × 32、固定 0、部分固定 0、自由 32**。晶胞边长为 7.2 Å，三个方向均为周期边界。原子编号从 1 开始。
+在 Python 版的「导入核对」中选择该文件。应看到 **Cu × 32、固定 0、部分固定 0、自由 32**。晶胞边长为 7.2 Å，三个方向均为周期边界。原子编号从 1 开始。
 
 ### 2. 设置共用参数
 
@@ -183,6 +206,16 @@ python md.py
 - **固定层数量不符**时检查实际运行文件的 Selective Dynamics 标记。确认结构副本与运行路径指向的文件一致。
 - **重复计算**时使用新的输出目录，保留已有结果。若浏览器无法访问剪贴板，使用下载按钮。
 
+## ASE 与 MACE
+
+生成的脚本使用 **ASE** 读写结构、处理约束、优化结构和积分分子动力学轨迹，使用 **MACE** 计算能量、力和应力。运行脚本时，请在计算环境中安装 ASE、PyTorch 和 `mace-torch`，并准备相应的权重。建议先核对模型覆盖的元素、训练数据、Head 和许可，再用代表性结构的参考能量和受力验证模型，确认适用后开展长时间模拟。
+
+- **ASE** · A. H. Larsen 等，*The atomic simulation environment—a Python library for working with atoms*，J. Phys. Condens. Matter **29**，273002（2017）。[论文](https://doi.org/10.1088/1361-648X/aa680e) · [ASE 项目](https://ase-lib.org/)
+- **MACE** · I. Batatia 等，*MACE: Higher Order Equivariant Message Passing Neural Networks for Fast and Accurate Force Fields*，NeurIPS（2022）。[论文](https://arxiv.org/abs/2206.07697) · [ASE 计算器教程](https://mace-docs.readthedocs.io/en/latest/guide/ase.html) · [MACE 项目](https://github.com/ACEsuit/mace)
+- **预训练模型** · 使用预训练权重时，请按作者要求补充所选模型或训练数据的引用。[MACE 基础模型及许可](https://github.com/ACEsuit/mace-foundations)
+
 ## 开发与验证
 
-见 [项目开发规范](AGENTS.md)。在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用合成结构和 ASE Lennard-Jones 测试势检查生成脚本及续算。安装 Playwright 并准备 Chromium 或 Edge 后，可运行 `python -m tests.browser_check`。通过 `MLIP_BROWSER` 指定浏览器可执行文件路径。
+修改界面、模板或注释后，在仓库根目录执行 `python -m tools.build_html` 重新生成 `MLIP-web.html`。构建过程只依赖 Python 标准库。
+
+见 [项目开发规范](AGENTS.md)。在仓库根目录执行 `python -m unittest discover -s tests -v`。测试使用合成结构和 ASE Lennard-Jones 测试势检查生成脚本及续算。安装 Playwright 并准备 Chromium 或 Edge 后，运行 `python -m tests.browser_check` 检查 Python 版，运行 `python -m tests.browser_check --offline` 检查离线 HTML 版。通过 `MLIP_BROWSER` 指定浏览器可执行文件路径。

@@ -105,18 +105,23 @@ PYTHON = {
 }
 
 
-def python_settings(config, lang, detailed):
+def python_notes(task, lang):
+    notes = {key: pair[lang == "en"] for key, pair in PYTHON.items()}
+    if task == "sp":
+        notes["track"] += " None 输出全部原子。" if lang == "zh" else " None reports all atoms."
+    if task == "md":
+        notes["summary"] = ("True 在 metadata/ 保存 settings.json 和 summary.json，便于复查模拟设置。False 关闭。" if lang == "zh"
+                            else "True saves settings.json and summary.json in metadata/ for reproducibility. False disables them.")
+    return notes
+
+
+def python_settings(task, config, lang, detailed):
     if not detailed:
         return "C = " + pformat(config, sort_dicts=False, width=88)
+    notes = python_notes(task, lang)
     lines = ["C = {"]
     for key, value in config.items():
-        note = PYTHON[key][lang == "en"]
-        if key == "track" and "forces" in config:
-            note += " None 输出全部原子。" if lang == "zh" else " None reports all atoms."
-        if key == "summary" and "ensemble" in config:
-            note = ("True 在 metadata/ 保存 settings.json 和 summary.json，便于复查模拟设置。False 关闭。" if lang == "zh"
-                    else "True saves settings.json and summary.json in metadata/ for reproducibility. False disables them.")
-        lines.append(f"    {key!r}: {value!r},  # {note}")
+        lines.append(f"    {key!r}: {value!r},  # {notes[key]}")
     return "\n".join([*lines, "}"])
 
 SHELL = {

@@ -1,0 +1,22 @@
+.brand { display: grid; grid-template-columns: auto 1fr; gap: 0 10px }
+.brand .mark { grid-row: 1 / 3 }
+#python-guide {
+  background: transparent; color: var(--accent); font-size: 12px; letter-spacing: normal;
+  text-align: left; padding: 0; border: 0; font-weight: 500
+}
+#python-guide:hover { text-decoration: underline }
+#python-setup {
+  width: min(450px, 92vw); border: 1px solid var(--line); border-radius: 12px;
+  padding: 22px; background: var(--card); color: var(--ink)
+}
+#python-setup::backdrop { background: #10171e80 }
+#python-setup code {
+  display: block; padding: 12px; border-radius: 6px; white-space: pre-wrap;
+  background: var(--page); overflow-wrap: anywhere; font: 13px/1.6 Consolas, monospace
+}
+#python-setup button { display: block; margin-left: auto }
+@media (max-width: 360px) {
+  header { gap: 8px }
+  .brand { gap: 0 6px }
+  #python-guide { font-size: 11px }
+}

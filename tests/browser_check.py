@@ -1,11 +1,14 @@
-"""Optional local browser smoke test. Requires Playwright and Chromium or Edge."""
+"""Test the Python UI or pass --offline to open the standalone HTML directly."""
+from contextlib import nullcontext
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from threading import Thread
 import os
+import sys
 
 from playwright.sync_api import sync_playwright
 from mlip_web.__main__ import Handler
+from mlip_web.generator import previews
 
 
 def check_help(page):
@@ -35,13 +38,33 @@ def check_help(page):
     assert not missing, missing
 
 
-with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright() as p:
-    Thread(target=server.serve_forever, daemon=True).start()
+offline = "--offline" in sys.argv
+service = nullcontext() if offline else ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+with service as server, sync_playwright() as p:
+    if server:
+        Thread(target=server.serve_forever, daemon=True).start()
     browser = p.chromium.launch(executable_path=os.environ.get("MLIP_BROWSER"))
     page = browser.new_page(viewport={"width": 1360, "height": 900})
-    page.context.grant_permissions(["clipboard-read","clipboard-write"])
+    if not offline:
+        page.context.grant_permissions(["clipboard-read","clipboard-write"])
     page.on("pageerror", lambda error: print("ERROR",error))
-    page.goto(f"http://127.0.0.1:{server.server_port}/")
+    if offline:
+        page.context.set_offline(True)
+        page.goto(Path("MLIP-web.html").resolve().as_uri())
+        assert not page.locator('#inspect, input[type="file"]').count()
+        page.locator("#python-guide").click()
+        assert "Python" in page.locator("dialog").inner_text()
+        page.locator("dialog button").click()
+        for language in ("en", "zh"):
+            for case in (dict(task="sp", pairs="1-2", stress="GPa"),
+                         dict(task="relax", method="FIRE", cell="custom", yy=True),
+                         dict(task="md", temperature="300", length="2", seed="42", ensemble="NPT"),
+                         dict(task="md", resume=True, checkpoint="checkpoint.json", length="3"),
+                         dict(task="md", length="1.0001", temperature="300", time="bad")):
+                data = dict(case, model="example.model", lang=language, slurm=True)
+                assert page.evaluate("data => offlinePreview(data)", data) == previews(data)
+    else:
+        page.goto(f"http://127.0.0.1:{server.server_port}/")
     page.locator(".field-caption:has(label[for=model]) button").hover()
     page.get_by_role("tooltip").get_by_text("models/mace-mh-1.model").wait_for()
     page.mouse.move(0, 0)
@@ -60,10 +83,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright()
     page.get_by_role("button", name="Help for Device").focus()
     assert "CUDA" in page.get_by_role("tooltip").inner_text()
     page.keyboard.press("Escape")
-    page.locator('input[type="file"]').set_input_files({
-        "name": "POSCAR", "mimeType": "text/plain",
-        "buffer": b"H\n1\n4 0 0\n0 4 0\n0 0 4\nH\n2\nSelective dynamics\nDirect\n0 0 0 F F F\n.5 .5 .5 F T T\n"})
-    page.get_by_text("1 fixed", exact=False).wait_for()
+    if not offline:
+        page.locator('input[type="file"]').set_input_files({
+            "name": "POSCAR", "mimeType": "text/plain",
+            "buffer": b"H\n1\n4 0 0\n0 4 0\n0 0 4\nH\n2\nSelective dynamics\nDirect\n0 0 0 F F F\n.5 .5 .5 F T T\n"})
+        page.get_by_text("1 fixed", exact=False).wait_for()
     assert page.locator("#structure").input_value() == "POSCAR"
     assert page.locator("html").get_attribute("data-theme") == "dark"
     for name in ("sp.py","relax.py","md.py","run.sh"):
@@ -109,8 +133,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright()
         assert download.value.suggested_filename == name
         text = download.value.path().read_text(encoding="utf-8")
         assert page.locator("#code").text_content() == text
+        if offline:
+            data = page.evaluate("({...values, task, lang})")
+            assert text == previews(data)["slurm" if name == "run.sh" else "python"]["text"]
         page.locator("#copy").click()
-        assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == text
+        if offline:
+            page.get_by_text("Copied " + name, exact=True).or_(page.get_by_text("Selected. Press")).wait_for()
+            if "Selected" in page.locator("#status").inner_text():
+                assert page.evaluate("getSelection().containsNode(document.querySelector('#code'), true)")
+        else:
+            assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == text
         if name.endswith("py"):
             compile(text,name,"exec")
         else:
@@ -129,4 +161,5 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, sync_playwright()
     assert page.locator("html").get_attribute("data-theme") == "dark"
     assert page.locator("html").get_attribute("lang") == "en"
     browser.close()
-    server.shutdown()
+    if server:
+        server.shutdown()

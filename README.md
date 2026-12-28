@@ -2,19 +2,38 @@
 
 **English** | [简体中文](README_zh.md)
 
-[Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Output files](#output-files) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting)
+[Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Output files](#output-files) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting) · [ASE and MACE](#ase-and-mace)
 
-MLIP-web is a **local input generator for ASE and MACE**. Use the WebUI, ask an AI agent to follow the repository's [mlip-inputs skill](skills/mlip-inputs/SKILL.md), or generate scripts directly from the command line. All three use the same validation rules and script templates.
+MLIP-web is a **local input generator for ASE and MACE**. Use the offline HTML page, the Python WebUI, the [mlip-inputs skill](skills/mlip-inputs/SKILL.md) or the command line.
 
 Generate `sp.py` for single-point energy and forces, `relax.py` for structural relaxation, `md.py` for molecular dynamics, and an optional Slurm `run.sh`. The interface supports English and Chinese, light and dark themes, and help for individual fields.
 
 You can generate scripts with just the paths to your structure and model. You run the scripts in your own computing environment and submit any Slurm jobs yourself.
 
-![English dark theme with a 300 K Langevin run, trajectory settings and the md.py preview](docs/images/copper-md-en.png)
-
 ## Quick start
 
-Download or clone the repository. With **Python 3.11 or later** installed, start the app from the repository root.
+### Offline HTML · open in a browser
+
+1. Download **`MLIP-web.html`** from the GitHub Release assets or save the [standalone file](MLIP-web.html) from this repository. Double-click it to open it in a modern browser. A local copy works offline without installation.
+2. Select **Single point**, enter `POSCAR` and `models/mace.model` as example paths and check the preview. The actual files can be on a different computer.
+3. Click **Download** to save `sp.py`. To add Slurm, enable **Generate Slurm script** and download `run.sh` from its tab. If the browser blocks clipboard access, use **Download** or copy the selected text manually.
+
+Both editions generate all four scripts with the same templates, bilingual comments, trajectory options and MD restart settings. The HTML edition runs entirely in the browser. Enter structure paths manually. For file inspection, we recommend the **Python edition**. Click the link below the MLIP-web title in the HTML page for setup instructions.
+
+| Feature | Offline HTML | Python edition |
+| --- | --- | --- |
+| Generate scripts | Browser only | Python 3.11+ and ASE for the WebUI |
+| Check a local structure | Enter its path and format | **Inspect file** reads elements, cell, periodic boundaries and constraints with ASE |
+| Automation | Interactive browser | JSON CLI and repository agent skill |
+
+### Python edition · recommended for structure checks
+
+Download the wheel from the release and run the commands below from its directory. Alternatively, download or clone the repository and use the launchers.
+
+```sh
+python -m pip install mlip_web-0.1.0-py3-none-any.whl
+python -m mlip_web
+```
 
 | Platform | Launcher |
 | --- | --- |
@@ -36,6 +55,8 @@ mlip-web
 You can also launch an installed copy with `python -m mlip_web`.
 
 </details>
+
+![English dark theme with a 300 K Langevin run, trajectory settings and the md.py preview](docs/images/copper-md-en.png)
 
 ## AI agent skill
 
@@ -71,7 +92,7 @@ The first command prints a JSON map of filenames to source. The second creates `
 
 1. Select **Single point**, **Relaxation** or **Molecular dynamics**. Use the controls in the upper right to switch language and theme. Hover over, focus or click a `?` to see units, examples and available options.
 2. Enter **Structure path** and **Model weights**. Relative paths start in the directory containing the exported Python file. Enter the exact head name for a multi-head model. Leave it blank for a single-head model.
-3. Optionally use **Inspect file** to check the elements, cell, periodic boundaries and constraints. The script keeps the path you typed. If the structure is only on a cluster, enter its runtime path directly.
+3. In the Python WebUI, optionally use **Inspect file** to check the elements, cell, periodic boundaries and constraints. The script keeps the path you typed. In the HTML edition or for a structure on a cluster, enter its runtime path directly.
 4. Set the calculation parameters and choose an output directory under **Directory and comments**. With **Detailed comments** enabled, the `C` dictionary at the top of each Python file explains how to edit the settings.
 5. Review the preview and use **Copy** or **Download** for the current script. To include Slurm, enable **Generate Slurm script** under **Slurm · run.sh**. Select each tab to export the Python file and `run.sh` separately. Check the settings for each task before exporting.
 
@@ -97,7 +118,7 @@ All three formats are enabled by default and share the `save_every` interval. Us
 
 ## Copper example
 
-Use an ideal face-centered cubic copper crystal to generate all four files. ASE is sufficient to build the structure, inspect it and export the scripts. The settings below illustrate the workflow. Choose parameters appropriate for your model and hardware before running a calculation.
+Use an ideal face-centered cubic copper crystal to generate all four files. For a quick offline trial, skip step 1 and enter the example paths in step 2. Use ASE to build the structure if you plan to run the scripts.
 
 ### 1. Build and inspect the structure
 
@@ -109,7 +130,7 @@ python examples/copper/make_structure.py
 
 If the launcher created `.venv`, replace `python` with `.\.venv\Scripts\python.exe` on Windows or `.venv/bin/python` on Linux and macOS. The generator creates `examples/copper/POSCAR` and stops if that file already exists.
 
-Choose **Inspect file** and open the new POSCAR. Check for **32 Cu atoms** with 0 fixed, 0 partially fixed and 32 free. The cube has 7.2 Å edges and periodic boundaries in all three directions. Atom IDs start at 1.
+In the Python WebUI, choose **Inspect file** and open the new POSCAR. Check for **32 Cu atoms** with 0 fixed, 0 partially fixed and 32 free. The cube has 7.2 Å edges and periodic boundaries in all three directions. Atom IDs start at 1.
 
 [View the Chinese light theme with the inspected structure and sp.py preview](docs/images/copper-sp-zh.png).
 
@@ -186,6 +207,16 @@ For Slurm, transfer the structure, weights, `md.py` and `run.sh` to the cluster 
 - **Unexpected fixed atom count.** Check Selective Dynamics flags in the actual input file and compare it with the inspected copy.
 - **Repeat a run.** Use a fresh output directory to preserve earlier results. If clipboard access fails, use **Download**.
 
+## ASE and MACE
+
+The exported scripts use **ASE** for structure I/O, constraints, optimization and dynamics, and **MACE** for energies, forces and stress. To run them, install ASE, PyTorch and `mace-torch` in the calculation environment and supply compatible weights. For a new system, check element coverage, training data, the selected head and the model license. Compare energies and forces with reference data for representative structures before a long run.
+
+- **ASE** · A. H. Larsen et al., *The atomic simulation environment—a Python library for working with atoms*, J. Phys. Condens. Matter **29**, 273002 (2017). [Paper](https://doi.org/10.1088/1361-648X/aa680e) · [ASE project](https://ase-lib.org/)
+- **MACE** · I. Batatia et al., *MACE: Higher Order Equivariant Message Passing Neural Networks for Fast and Accurate Force Fields*, NeurIPS (2022). [Paper](https://arxiv.org/abs/2206.07697) · [ASE calculator guide](https://mace-docs.readthedocs.io/en/latest/guide/ase.html) · [MACE project](https://github.com/ACEsuit/mace)
+- **Pretrained models** · Cite the specific model or training dataset as requested by its authors. [MACE foundation models and licenses](https://github.com/ACEsuit/mace-foundations)
+
 ## Development and verification
 
-See the [project guidelines](AGENTS.md). Run `python -m unittest discover -s tests -v` from the repository root. The tests use synthetic structures and an ASE Lennard-Jones calculator to exercise generated scripts and checkpoint recovery. With Playwright and Chromium or Edge installed, run `python -m tests.browser_check`. Set `MLIP_BROWSER` to the browser executable path if needed.
+After changing the UI, templates or annotations, run `python -m tools.build_html` from the repository root to regenerate `MLIP-web.html`. The build uses only the Python standard library.
+
+See the [project guidelines](AGENTS.md). Run `python -m unittest discover -s tests -v` from the repository root. The tests use synthetic structures and an ASE Lennard-Jones calculator to exercise generated scripts and checkpoint recovery. With Playwright and Chromium or Edge installed, run `python -m tests.browser_check` for the Python WebUI and `python -m tests.browser_check --offline` for the HTML edition. Set `MLIP_BROWSER` to the browser executable path if needed.
