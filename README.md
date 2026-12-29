@@ -2,6 +2,8 @@
 
 **English** | [简体中文](README_zh.md)
 
+[Releases](https://github.com/Cavend1shXu/MLIP-web/releases) · [MIT License](LICENSE) · [Contributor](CONTRIBUTORS.md) · [Cite MLIP-web](CITATION.cff)
+
 [Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Output files](#output-files) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting) · [ASE and MACE](#ase-and-mace)
 
 MLIP-web is a **local input generator for ASE and MACE**. Use the offline HTML page, the Python WebUI, the [mlip-inputs skill](skills/mlip-inputs/SKILL.md) or the command line.
@@ -14,7 +16,7 @@ You can generate scripts with just the paths to your structure and model. You ru
 
 ### Offline HTML · open in a browser
 
-1. Download **`MLIP-web.html`** from the GitHub Release assets or save the [standalone file](MLIP-web.html) from this repository. Double-click it to open it in a modern browser. A local copy works offline without installation.
+1. Download **`MLIP-web.html`** from the [release assets](https://github.com/Cavend1shXu/MLIP-web/releases/latest) or save the [standalone file](MLIP-web.html) from this repository. Double-click it to open it in a modern browser. A local copy works offline without installation.
 2. Select **Single point**, enter `POSCAR` and `models/mace.model` as example paths and check the preview. The actual files can be on a different computer.
 3. Click **Download** to save `sp.py`. To add Slurm, enable **Generate Slurm script** and download `run.sh` from its tab. If the browser blocks clipboard access, use **Download** or copy the selected text manually.
 
@@ -28,7 +30,7 @@ Both editions generate all four scripts with the same templates, bilingual comme
 
 ### Python edition · recommended for structure checks
 
-Download the wheel from the release and run the commands below from its directory. Alternatively, download or clone the repository and use the launchers.
+Download the wheel from the release and run the commands below from its directory. Alternatively, extract the release source archive (`.zip` or `.tar.gz`) or clone the repository and use the launchers.
 
 ```sh
 python -m pip install mlip_web-0.1.0-py3-none-any.whl
@@ -265,6 +267,8 @@ For Slurm, transfer the structure, weights, `md.py` and `run.sh` to the cluster 
 - **Repeat a run.** Use a fresh output directory to preserve earlier results. If clipboard access fails, use **Download**.
 
 ## ASE and MACE
+
+For MLIP-web itself, use the [software citation](CITATION.cff). The [MIT license](LICENSE) covers MLIP-web. Model weights and dependencies have their own licenses.
 
 The exported scripts use **ASE** for structure I/O, constraints, optimization and dynamics, and **MACE** for energies, forces and stress. To run them, install ASE, PyTorch and `mace-torch` in the calculation environment and supply compatible weights. For a new system, check element coverage, training data, the selected head and the model license. Compare energies and forces with reference data for representative structures before a long run.
 

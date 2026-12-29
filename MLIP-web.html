@@ -1,4 +1,27 @@
 <!doctype html>
+<!--
+MIT License
+
+Copyright (c) 2026 Cavend1shXu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -34,6 +57,9 @@ header, .brand, nav, .preferences, .toolbar, .actions, .section-title, .status, 
 }
 header { height: 68px; background: var(--card); padding: 0 3.3vw; border-bottom: 1px solid var(--line); justify-content: space-between }
 .brand { font-weight: 750; font-size: 20px; letter-spacing: -.65px; gap: 12px }
+.brand-name { display: flex; align-items: baseline; gap: 9px; white-space: nowrap }
+#project-link { color: var(--accent); font-size: 12px; font-weight: 550; letter-spacing: normal; text-decoration: none }
+#project-link:hover, #project-link:focus-visible { text-decoration: underline }
 .mark { width: 29px; height: 29px; position: relative; transform: rotate(-18deg) }
 .mark i { position: absolute; width: 11px; height: 11px; background: var(--accent); border-radius: 50%; top: 0; left: 9px }
 .mark i:nth-child(2) { left: 1px; top: 15px; opacity: .66 }
@@ -156,7 +182,13 @@ pre.empty { padding: 26px; white-space: pre-wrap; color: var(--muted); font: inh
 </head>
 <body>
 <header>
-  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>MLIP-web</div>
+  <div class="brand">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="brand-name">MLIP-web
+      <a id="project-link" href="https://github.com/Cavend1shXu/MLIP-web" target="_blank"
+         rel="noopener noreferrer" title="Cavend1shXu/MLIP-web">GitHub ↗</a>
+    </span>
+  </div>
   <nav id="tasks" aria-label="Tasks"></nav>
   <div class="preferences">
     <button id="language" type="button">EN</button>
@@ -1060,6 +1092,7 @@ function draw() {
   document.documentElement.lang = t("zh-CN","en");
   document.documentElement.dataset.theme = theme;
   if (standalone) showPythonGuide();
+  $("project-link").setAttribute("aria-label", t("在 GitHub 上打开 MLIP-web 项目", "Open MLIP-web on GitHub"));
   $("language").textContent = t("EN","中文");
   $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
   $("title").textContent = t("计算参数","Parameters");

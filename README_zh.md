@@ -2,6 +2,8 @@
 
 [English](README.md) | **简体中文**
 
+[版本下载](https://github.com/Cavend1shXu/MLIP-web/releases) · [MIT 许可证](LICENSE) · [贡献者](CONTRIBUTORS.md) · [引用 MLIP-web](CITATION.cff)
+
 [快速开始](#快速开始) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [输出文件](#输出文件) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查) · [ASE 与 MACE](#ase-与-mace)
 
 MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可以使用离线 HTML、Python WebUI、仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md) 或命令行生成文件。
@@ -12,7 +14,7 @@ MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可�
 
 ### 离线 HTML 版 · 双击打开
 
-1. 从 GitHub Release 的附件中下载 **`MLIP-web.html`**，也可以直接保存仓库中的[单文件网页](MLIP-web.html)。双击用现代浏览器打开，离线即可使用，无需安装。
+1. 从 [GitHub 发布页](https://github.com/Cavend1shXu/MLIP-web/releases/latest)下载 **`MLIP-web.html`**，也可以直接保存仓库中的[单文件网页](MLIP-web.html)。双击用现代浏览器打开，离线即可使用，无需安装。
 2. 选择「单点能」，在结构路径和模型权重路径中分别填入示例值 `POSCAR` 和 `models/mace.model`，查看右侧预览。实际文件可以放在另一台计算机上。
 3. 点击「下载」保存 `sp.py`。需要 Slurm 时，勾选「生成提交脚本」，切换至 `run.sh` 标签下载。浏览器限制剪贴板访问时，可直接下载或手动复制已选中的文本。
 
@@ -26,7 +28,7 @@ MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可�
 
 ### Python 后端版 · 推荐用于结构核对
 
-从 Release 下载 `.whl` 安装包，在下载目录执行以下命令。也可以下载或克隆仓库，用启动脚本打开。
+从 Release 下载 `.whl` 安装包，在下载目录执行以下命令。也可以解压源码包（`.zip` 或 `.tar.gz`）或克隆仓库，用启动脚本打开。
 
 ```sh
 python -m pip install mlip_web-0.1.0-py3-none-any.whl
@@ -264,6 +266,8 @@ python md.py
 - **重复计算**时使用新的输出目录，保留已有结果。若浏览器无法访问剪贴板，使用下载按钮。
 
 ## ASE 与 MACE
+
+引用 MLIP-web 时，可使用[软件引用信息](CITATION.cff)。MLIP-web 采用 [MIT 许可证](LICENSE)，模型权重和依赖项各自适用其原有许可。
 
 生成的脚本使用 **ASE** 读写结构、处理约束、优化结构和积分分子动力学轨迹，使用 **MACE** 计算能量、力和应力。运行脚本时，请在计算环境中安装 ASE、PyTorch 和 `mace-torch`，并准备相应的权重。建议先核对模型覆盖的元素、训练数据、Head 和许可，再用代表性结构的参考能量和受力验证模型，确认适用后开展长时间模拟。
 

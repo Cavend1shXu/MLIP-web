@@ -26,6 +26,9 @@ header, .brand, nav, .preferences, .toolbar, .actions, .section-title, .status, 
 }
 header { height: 68px; background: var(--card); padding: 0 3.3vw; border-bottom: 1px solid var(--line); justify-content: space-between }
 .brand { font-weight: 750; font-size: 20px; letter-spacing: -.65px; gap: 12px }
+.brand-name { display: flex; align-items: baseline; gap: 9px; white-space: nowrap }
+#project-link { color: var(--accent); font-size: 12px; font-weight: 550; letter-spacing: normal; text-decoration: none }
+#project-link:hover, #project-link:focus-visible { text-decoration: underline }
 .mark { width: 29px; height: 29px; position: relative; transform: rotate(-18deg) }
 .mark i { position: absolute; width: 11px; height: 11px; background: var(--accent); border-radius: 50%; top: 0; left: 9px }
 .mark i:nth-child(2) { left: 1px; top: 15px; opacity: .66 }

@@ -65,6 +65,7 @@ with service as server, sync_playwright() as p:
                 assert page.evaluate("data => offlinePreview(data)", data) == previews(data)
     else:
         page.goto(f"http://127.0.0.1:{server.server_port}/")
+    assert page.locator("#project-link").get_attribute("href") == "https://github.com/Cavend1shXu/MLIP-web"
     page.locator(".field-caption:has(label[for=model]) button").hover()
     page.get_by_role("tooltip").get_by_text("models/mace-mh-1.model").wait_for()
     page.mouse.move(0, 0)

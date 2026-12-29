@@ -301,6 +301,7 @@ function draw() {
   document.documentElement.lang = t("zh-CN","en");
   document.documentElement.dataset.theme = theme;
   if (standalone) showPythonGuide();
+  $("project-link").setAttribute("aria-label", t("在 GitHub 上打开 MLIP-web 项目", "Open MLIP-web on GitHub"));
   $("language").textContent = t("EN","中文");
   $("theme").textContent = theme === "light" ? t("深色","Dark") : t("浅色","Light");
   $("title").textContent = t("计算参数","Parameters");

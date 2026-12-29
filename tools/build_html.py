@@ -28,6 +28,8 @@ def build():
         return (STATIC / name).read_text(encoding="utf-8")
 
     page = read("index.html")
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    page = page.replace("<!doctype html>", "<!doctype html>\n<!--\n" + license_text + "-->")
     for tag in ('<link rel="stylesheet" href="/style.css">',
                 '<script defer src="/help.js"></script>', '<script defer src="/app.js"></script>'):
         if page.count(tag) != 1:
