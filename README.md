@@ -6,13 +6,19 @@
 
 [Quick start](#quick-start) · [AI agent skill](#ai-agent-skill) · [Command line](#command-line) · [Output files](#output-files) · [Copper example](#copper-example) · [Restart and troubleshooting](#restart-and-troubleshooting) · [ASE and MACE](#ase-and-mace)
 
-MLIP-web is a **local input generator for ASE and MACE**. Use the offline HTML page, the Python WebUI, the [mlip-inputs skill](skills/mlip-inputs/SKILL.md) or the command line.
+MLIP-web generates **ASE and MACE input scripts**. Use the online trial, the offline HTML page, the Python WebUI, the [mlip-inputs skill](skills/mlip-inputs/SKILL.md) or the command line.
 
 Generate `sp.py` for single-point energy and forces, `relax.py` for structural relaxation, `md.py` for molecular dynamics, and an optional Slurm `run.sh`. The interface supports English and Chinese, light and dark themes, and help for individual fields.
 
 You can generate scripts with just the paths to your structure and model. You run the scripts in your own computing environment and submit any Slurm jobs yourself.
 
 ## Quick start
+
+### Online trial · no installation
+
+Open [MLIP-web in your browser](https://mlip-web-trial.aceticgrackle512.chatgpt.site/). Anyone with the link can use it without signing in or installing Python. The GitHub repository remains private for now.
+
+Choose a task, enter the structure and model paths, then preview, copy or download the script. **Your browser handles the parameters and generates the scripts locally.** The page does not send your inputs or generated scripts to the server. To check a structure file with ASE, use the Python edition below.
 
 ### Offline HTML · open in a browser
 

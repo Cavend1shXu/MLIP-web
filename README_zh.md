@@ -6,11 +6,17 @@
 
 [快速开始](#快速开始) · [AI Agent 技能](#ai-agent-技能) · [命令行](#命令行) · [输出文件](#输出文件) · [铜晶体示例](#铜晶体示例) · [续算与排查](#续算与排查) · [ASE 与 MACE](#ase-与-mace)
 
-MLIP-web 是一个本地运行的 **ASE / MACE 输入脚本生成器**。你可以使用离线 HTML、Python WebUI、仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md) 或命令行生成文件。
+MLIP-web 是一个 **ASE / MACE 输入脚本生成器**。你可以使用线上试用版、离线 HTML、Python WebUI、仓库自带的 [mlip-inputs 技能](skills/mlip-inputs/SKILL.md) 或命令行生成文件。
 
 支持单点能、结构弛豫和机器学习分子动力学（MLMD）。界面提供中英文、深浅主题和逐项参数帮助。生成脚本只需要结构和模型的路径。计算由你在自己的 Python 环境中运行，集群作业由你自行提交。
 
 ## 快速开始
+
+### 线上试用 · 无需安装
+
+打开 [MLIP-web 线上试用站点](https://mlip-web-trial.aceticgrackle512.chatgpt.site/)。任何拿到链接的人都可以直接使用，无需登录或安装 Python。GitHub 仓库暂时保持私有。
+
+选择计算类型，填写结构文件和模型权重的路径，即可预览、复制或下载脚本。**参数校验和脚本生成均在浏览器本地完成**，填写的参数和生成的脚本都不会上传到服务器。需要用 ASE 导入核对结构时，请使用下方的 Python 版。
 
 ### 离线 HTML 版 · 双击打开
 
