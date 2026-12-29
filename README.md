@@ -16,7 +16,7 @@ You can generate scripts with just the paths to your structure and model. You ru
 
 ### Online trial · no installation
 
-Open [MLIP-web in your browser](https://mlip-web-trial.aceticgrackle512.chatgpt.site/). Anyone with the link can use it without signing in or installing Python. The GitHub repository remains private for now.
+Open [MLIP-web in your browser](https://mlip-web-trial.aceticgrackle512.chatgpt.site/). Anyone with the link can use it without signing in or installing Python.
 
 Choose a task, enter the structure and model paths, then preview, copy or download the script. **Your browser handles the parameters and generates the scripts locally.** The page does not send your inputs or generated scripts to the server. To check a structure file with ASE, use the Python edition below.
 

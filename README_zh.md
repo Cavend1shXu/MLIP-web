@@ -14,7 +14,7 @@ MLIP-web 是一个 **ASE / MACE 输入脚本生成器**。你可以使用线上�
 
 ### 线上试用 · 无需安装
 
-打开 [MLIP-web 线上试用站点](https://mlip-web-trial.aceticgrackle512.chatgpt.site/)。任何拿到链接的人都可以直接使用，无需登录或安装 Python。GitHub 仓库暂时保持私有。
+打开 [MLIP-web 线上试用站点](https://mlip-web-trial.aceticgrackle512.chatgpt.site/)。任何拿到链接的人都可以直接使用，无需登录或安装 Python。
 
 选择计算类型，填写结构文件和模型权重的路径，即可预览、复制或下载脚本。**参数校验和脚本生成均在浏览器本地完成**，填写的参数和生成的脚本都不会上传到服务器。需要用 ASE 导入核对结构时，请使用下方的 Python 版。
 
